@@ -1,4 +1,4 @@
--- SWILL // Drill to Earth Core - v4 (stable + auto collect all)
+-- SWILL // Drill to Earth Core - v4.1 (fix Fire + auto collect all)
 
 local Players = game:GetService("Players")
 local VirtualUser = game:GetService("VirtualUser")
@@ -6,7 +6,6 @@ local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local LocalPlayer = Players.LocalPlayer
 
--- Жёстко чистим все старые меню
 for _, g in ipairs(LocalPlayer.PlayerGui:GetChildren()) do
     if g.Name:find("SWILL") then
         pcall(function() g:Destroy() end)
@@ -127,6 +126,17 @@ local function createPage(name)
     return page
 end
 
+local function selectTab(name)
+    for n, p in pairs(pages) do p.Visible = (n == name) end
+    for _, b in ipairs(Sidebar:GetChildren()) do
+        if b:IsA("TextButton") then
+            local active = (b.Text == name)
+            b.BackgroundColor3 = active and Color3.fromRGB(55, 90, 150) or Color3.fromRGB(25, 25, 35)
+            b.TextColor3 = active and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(180, 180, 200)
+        end
+    end
+end
+
 local function createTabButton(name)
     local btn = Instance.new("TextButton")
     btn.Size = UDim2.new(1, 0, 0, 36)
@@ -139,13 +149,7 @@ local function createTabButton(name)
     btn.Parent = Sidebar
     local c = Instance.new("UICorner") c.CornerRadius = UDim.new(0, 8) c.Parent = btn
     btn.MouseButton1Click:Connect(function()
-        for n, p in pairs(pages) do p.Visible = (n == name) end
-        for _, b in ipairs(Sidebar:GetChildren()) do
-            if b:IsA("TextButton") then
-                b.BackgroundColor3 = (b.Text == name) and Color3.fromRGB(55, 90, 150) or Color3.fromRGB(25, 25, 35)
-                b.TextColor3 = (b.Text == name) and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(180, 180, 200)
-            end
-        end
+        selectTab(name)
     end)
     return btn
 end
@@ -341,10 +345,7 @@ button(pMisc, "Респавн", function()
     end
 end)
 
-for _, b in ipairs(Sidebar:GetChildren()) do
-    if b:IsA("TextButton") and b.Text == "Копание" then b:Fire("MouseButton1Click") end
-end
-pDig.Visible = true
+selectTab("Копание")
 
 local FloatBtn = Instance.new("TextButton")
 FloatBtn.Size = UDim2.new(0, 56, 0, 56)
@@ -416,7 +417,6 @@ local function findNearest(patterns, radius)
     return nearest
 end
 
--- Auto Collect ALL loot in radius (каждый тик телепорт к ближайшему + активация всех prompt в радиусе)
 task.spawn(function()
     while ScreenGui.Parent do
         if CONFIG.autoCollectLoot then
@@ -621,4 +621,4 @@ task.spawn(function()
     end
 end)
 
-print("[SWILL] GUI v4 loaded. Name: SWILL_DrillMenu_v4")
+print("[SWILL] GUI v4.1 loaded. Name: SWILL_DrillMenu_v4")
