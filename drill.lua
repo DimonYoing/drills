@@ -1,4 +1,4 @@
--- SWILL // Drill to Earth Core - v10 full (global remote collect, no TP in loot)
+-- SWILL // Drill to Earth Core - v10 full
 
 local Players = game:GetService("Players")
 local VirtualUser = game:GetService("VirtualUser")
@@ -751,4 +751,4 @@ task.spawn(function()
     end
 end)
 
-print("[SWILL
+print("[SWILL] v10 loaded. Remotes:", #ALL_REMOTES)
