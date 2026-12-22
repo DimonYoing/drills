@@ -1,4 +1,4 @@
--- SWILL // Drill to Earth Core - Tabbed GUI v3
+-- SWILL // Drill to Earth Core - v4 (stable + auto collect all)
 
 local Players = game:GetService("Players")
 local VirtualUser = game:GetService("VirtualUser")
@@ -6,8 +6,11 @@ local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local LocalPlayer = Players.LocalPlayer
 
-for _, old in ipairs(LocalPlayer.PlayerGui:GetChildren()) do
-    if old.Name == "SWILL_DrillMenu" then old:Destroy() end
+-- Жёстко чистим все старые меню
+for _, g in ipairs(LocalPlayer.PlayerGui:GetChildren()) do
+    if g.Name:find("SWILL") then
+        pcall(function() g:Destroy() end)
+    end
 end
 
 local CONFIG = {
@@ -16,11 +19,10 @@ local CONFIG = {
     autoSell = false,
     sellInterval = 5,
     teleportToOre = false,
-    teleportToDrill = false,
     oreScanRadius = 500,
     espOre = false,
     autoCollectLoot = false,
-    collectRadius = 100,
+    collectRadius = 150,
     autoUpgrade = false,
     autoRebirth = false,
     antiAfk = true,
@@ -31,11 +33,9 @@ local CONFIG = {
     noclip = false,
 }
 
--- ===== GUI =====
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "SWILL_DrillMenu"
+ScreenGui.Name = "SWILL_DrillMenu_v4"
 ScreenGui.ResetOnSpawn = false
-ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local Main = Instance.new("Frame")
@@ -49,7 +49,6 @@ Main.Parent = ScreenGui
 local MC = Instance.new("UICorner") MC.CornerRadius = UDim.new(0, 14) MC.Parent = Main
 local MS = Instance.new("UIStroke") MS.Color = Color3.fromRGB(45, 45, 70) MS.Thickness = 1.5 MS.Parent = Main
 
--- Заголовок
 local Header = Instance.new("Frame")
 Header.Size = UDim2.new(1, 0, 0, 46)
 Header.BackgroundColor3 = Color3.fromRGB(22, 22, 32)
@@ -92,7 +91,6 @@ CloseBtn.TextSize = 14
 CloseBtn.Parent = Header
 local CloseC = Instance.new("UICorner") CloseC.CornerRadius = UDim.new(0, 7) CloseC.Parent = CloseBtn
 
--- Левая панель вкладок
 local Sidebar = Instance.new("Frame")
 Sidebar.Size = UDim2.new(0, 120, 1, -62)
 Sidebar.Position = UDim2.new(0, 12, 0, 54)
@@ -102,14 +100,12 @@ local SideList = Instance.new("UIListLayout")
 SideList.Padding = UDim.new(0, 6)
 SideList.Parent = Sidebar
 
--- Контент
 local Content = Instance.new("Frame")
 Content.Size = UDim2.new(1, -156, 1, -62)
 Content.Position = UDim2.new(0, 144, 0, 54)
 Content.BackgroundTransparency = 1
 Content.Parent = Main
 
--- Страницы
 local pages = {}
 local function createPage(name)
     local page = Instance.new("ScrollingFrame")
@@ -154,7 +150,6 @@ local function createTabButton(name)
     return btn
 end
 
--- ===== ЭЛЕМЕНТЫ =====
 local function toggle(parent, text, key, default)
     CONFIG[key] = default or false
     local btn = Instance.new("TextButton")
@@ -291,7 +286,6 @@ local function button(parent, text, callback)
     btn.MouseButton1Click:Connect(callback)
 end
 
--- ===== СТРАНИЦЫ =====
 local pDig = createPage("Копание")
 local pLoot = createPage("Лут")
 local pChar = createPage("Персонаж")
@@ -302,12 +296,26 @@ createTabButton("Лут")
 createTabButton("Персонаж")
 createTabButton("Разное")
 
--- Копание
 toggle(pDig, "Auto Click (копать)", "autoClick", false)
 toggle(pDig, "Teleport to Ore", "teleportToOre", false)
 slider(pDig, "Scan Radius", "oreScanRadius", 50, 2000, 500, " studs")
 toggle(pDig, "ESP Ore", "espOre", false)
-button(pDig, "TP к буру", function()
+
+toggle(pLoot, "Auto Collect Loot", "autoCollectLoot", false)
+slider(pLoot, "Collect Radius", "collectRadius", 10, 2000, 150, " studs")
+toggle(pLoot, "Auto Sell", "autoSell", false)
+slider(pLoot, "Sell Interval", "sellInterval", 1, 30, 5, " сек")
+toggle(pLoot, "Auto Upgrade", "autoUpgrade", false)
+toggle(pLoot, "Auto Rebirth", "autoRebirth", false)
+
+toggle(pChar, "Anti AFK", "antiAfk", true)
+toggle(pChar, "Speed Hack", "speedEnabled", false)
+slider(pChar, "Speed Value", "speedValue", 16, 300, 16, "")
+toggle(pChar, "Fly", "flyEnabled", false)
+slider(pChar, "Fly Speed", "flySpeed", 10, 300, 50, "")
+toggle(pChar, "Noclip", "noclip", false)
+
+button(pMisc, "TP к буру", function()
     local char = LocalPlayer.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
     if not hrp then return end
@@ -320,30 +328,12 @@ button(pDig, "TP к буру", function()
     end
     if best then hrp.CFrame = CFrame.new(best.Position + Vector3.new(0, 4, 0)) end
 end)
-
--- Лут
-toggle(pLoot, "Auto Collect Loot", "autoCollectLoot", false)
-slider(pLoot, "Collect Radius", "collectRadius", 10, 1000, 100, " studs")
-toggle(pLoot, "Auto Sell", "autoSell", false)
-slider(pLoot, "Sell Interval", "sellInterval", 1, 30, 5, " сек")
-toggle(pLoot, "Auto Upgrade", "autoUpgrade", false)
-toggle(pLoot, "Auto Rebirth", "autoRebirth", false)
-
--- Персонаж
-toggle(pChar, "Anti AFK", "antiAfk", true)
-toggle(pChar, "Speed Hack", "speedEnabled", false)
-slider(pChar, "Speed Value", "speedValue", 16, 300, 16, "")
-toggle(pChar, "Fly", "flyEnabled", false)
-slider(pChar, "Fly Speed", "flySpeed", 10, 300, 50, "")
-toggle(pChar, "Noclip", "noclip", false)
-
--- Разное
-button(pMisc, "Сбросить позицию (TP вверх)", function()
+button(pMisc, "TP вверх на 50", function()
     local char = LocalPlayer.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
     if hrp then hrp.CFrame = hrp.CFrame + Vector3.new(0, 50, 0) end
 end)
-button(pMisc, "Перезагрузить персонажа", function()
+button(pMisc, "Респавн", function()
     local char = LocalPlayer.Character
     if char then
         local hum = char:FindFirstChildOfClass("Humanoid")
@@ -351,13 +341,11 @@ button(pMisc, "Перезагрузить персонажа", function()
     end
 end)
 
--- Открыть первую вкладку
 for _, b in ipairs(Sidebar:GetChildren()) do
     if b:IsA("TextButton") and b.Text == "Копание" then b:Fire("MouseButton1Click") end
 end
 pDig.Visible = true
 
--- ===== СВОРАЧИВАНИЕ =====
 local FloatBtn = Instance.new("TextButton")
 FloatBtn.Size = UDim2.new(0, 56, 0, 56)
 FloatBtn.Position = UDim2.new(0.5, -28, 0.5, -28)
@@ -400,6 +388,7 @@ CloseBtn.MouseButton1Click:Connect(function()
     for k in pairs(CONFIG) do
         if type(CONFIG[k]) == "boolean" then CONFIG[k] = false end
     end
+    CONFIG.antiAfk = false
     ScreenGui:Destroy()
 end)
 
@@ -427,7 +416,40 @@ local function findNearest(patterns, radius)
     return nearest
 end
 
--- Auto Click
+-- Auto Collect ALL loot in radius (каждый тик телепорт к ближайшему + активация всех prompt в радиусе)
+task.spawn(function()
+    while ScreenGui.Parent do
+        if CONFIG.autoCollectLoot then
+            local char = LocalPlayer.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                local rootPos = hrp.Position
+                local collected = 0
+                for _, obj in ipairs(workspace:GetDescendants()) do
+                    if obj:IsA("BasePart") then
+                        local n = obj.Name:lower()
+                        if n:find("loot") or n:find("drop") or n:find("pickup") or n:find("coin") or n:find("gem") or n:find("cash") or n:find("money") or n:find("ore") or n:find("crystal") then
+                            local dist = (obj.Position - rootPos).Magnitude
+                            if dist <= CONFIG.collectRadius then
+                                hrp.CFrame = CFrame.new(obj.Position + Vector3.new(0, 3, 0))
+                                local prompt = obj:FindFirstChildOfClass("ProximityPrompt")
+                                if prompt then
+                                    prompt:InputHoldBegin()
+                                    task.wait(0.05)
+                                    prompt:InputHoldEnd()
+                                end
+                                collected += 1
+                                if collected >= 5 then break end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        task.wait(0.15)
+    end
+end)
+
 task.spawn(function()
     while ScreenGui.Parent do
         if CONFIG.autoClick then
@@ -438,7 +460,6 @@ task.spawn(function()
     end
 end)
 
--- Teleport to Ore
 task.spawn(function()
     while ScreenGui.Parent do
         if CONFIG.teleportToOre then
@@ -452,28 +473,6 @@ task.spawn(function()
     end
 end)
 
--- Auto Collect Loot (расширенные паттерны + сбор по клику/касанию)
-task.spawn(function()
-    while ScreenGui.Parent do
-        if CONFIG.autoCollectLoot then
-            local loot = findNearest({"loot", "drop", "pickup", "coin", "gem", "cash", "money", "ore", "crystal"}, CONFIG.collectRadius)
-            local char = LocalPlayer.Character
-            if loot and char and char:FindFirstChild("HumanoidRootPart") then
-                char.HumanoidRootPart.CFrame = CFrame.new(loot.Position + Vector3.new(0, 3, 0))
-                -- попытка активировать, если есть ProximityPrompt
-                local prompt = loot:FindFirstChildOfClass("ProximityPrompt")
-                if prompt then
-                    prompt:InputHoldBegin()
-                    task.wait(0.1)
-                    prompt:InputHoldEnd()
-                end
-            end
-        end
-        task.wait(0.25)
-    end
-end)
-
--- Auto Sell
 task.spawn(function()
     while ScreenGui.Parent do
         if CONFIG.autoSell then
@@ -489,7 +488,6 @@ task.spawn(function()
     end
 end)
 
--- Auto Upgrade
 task.spawn(function()
     while ScreenGui.Parent do
         if CONFIG.autoUpgrade then
@@ -505,7 +503,6 @@ task.spawn(function()
     end
 end)
 
--- Auto Rebirth
 task.spawn(function()
     while ScreenGui.Parent do
         if CONFIG.autoRebirth then
@@ -521,7 +518,6 @@ task.spawn(function()
     end
 end)
 
--- ESP
 local highlights = {}
 task.spawn(function()
     while ScreenGui.Parent do
@@ -548,7 +544,6 @@ task.spawn(function()
     end
 end)
 
--- Anti AFK
 task.spawn(function()
     while ScreenGui.Parent do
         if CONFIG.antiAfk then
@@ -559,7 +554,6 @@ task.spawn(function()
     end
 end)
 
--- Speed Hack
 task.spawn(function()
     while ScreenGui.Parent do
         local char = LocalPlayer.Character
@@ -575,7 +569,6 @@ task.spawn(function()
     end
 end)
 
--- Noclip
 task.spawn(function()
     while ScreenGui.Parent do
         if CONFIG.noclip then
@@ -590,7 +583,6 @@ task.spawn(function()
     end
 end)
 
--- Fly (плавный, через BodyVelocity + BodyGyro, управление WASD + Space/Ctrl)
 local flyBV, flyBG, flyConn
 local function stopFly()
     if flyBV then flyBV:Destroy() flyBV = nil end
@@ -629,4 +621,4 @@ task.spawn(function()
     end
 end)
 
-print("[SWILL] Tabbed GUI v3 loaded.")
+print("[SWILL] GUI v4 loaded. Name: SWILL_DrillMenu_v4")
