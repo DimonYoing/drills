@@ -1,14 +1,14 @@
--- SWILL // Drill to Earth Core - GUI Menu (fixed)
-
--- Защита от двойного запуска
-if _G.SWILL_DRILL_GUI then
-    pcall(function() _G.SWILL_DRILL_GUI:Destroy() end)
-end
-_G.SWILL_DRILL_GUI = nil
+-- SWILL // Drill to Earth Core - Final GUI
 
 local Players = game:GetService("Players")
 local VirtualUser = game:GetService("VirtualUser")
 local LocalPlayer = Players.LocalPlayer
+
+-- Удаляем старые меню, если были
+for _, name in ipairs({"SWILL_DrillMenu", "SWILL_DrillMenu_Old"}) do
+    local old = LocalPlayer:FindFirstChild("PlayerGui") and LocalPlayer.PlayerGui:FindFirstChild(name)
+    if old then old:Destroy() end
+end
 
 local CONFIG = {
     autoClick = false,
@@ -25,8 +25,7 @@ local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "SWILL_DrillMenu"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-if gethui then ScreenGui.Parent = gethui() else ScreenGui.Parent = game:GetService("CoreGui") end
-_G.SWILL_DRILL_GUI = ScreenGui
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local Frame = Instance.new("Frame")
 Frame.Size = UDim2.new(0, 260, 0, 340)
@@ -80,18 +79,18 @@ RadiusLabel.Font = Enum.Font.Gotham
 RadiusLabel.TextSize = 12
 RadiusLabel.Parent = Frame
 
-local RadiusSlider = Instance.new("TextBox")
-RadiusSlider.Size = UDim2.new(0.9, 0, 0, 26)
-RadiusSlider.Position = UDim2.new(0.05, 0, 0, 234)
-RadiusSlider.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
-RadiusSlider.BorderSizePixel = 0
-RadiusSlider.Text = "500"
-RadiusSlider.TextColor3 = Color3.fromRGB(220, 220, 220)
-RadiusSlider.Font = Enum.Font.Gotham
-RadiusSlider.TextSize = 13
-RadiusSlider.Parent = Frame
-RadiusSlider.FocusLost:Connect(function()
-    local n = tonumber(RadiusSlider.Text)
+local RadiusBox = Instance.new("TextBox")
+RadiusBox.Size = UDim2.new(0.9, 0, 0, 26)
+RadiusBox.Position = UDim2.new(0.05, 0, 0, 234)
+RadiusBox.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+RadiusBox.BorderSizePixel = 0
+RadiusBox.Text = "500"
+RadiusBox.TextColor3 = Color3.fromRGB(220, 220, 220)
+RadiusBox.Font = Enum.Font.Gotham
+RadiusBox.TextSize = 13
+RadiusBox.Parent = Frame
+RadiusBox.FocusLost:Connect(function()
+    local n = tonumber(RadiusBox.Text)
     if n and n > 0 then
         CONFIG.oreScanRadius = n
         RadiusLabel.Text = "Scan Radius: " .. n
@@ -112,8 +111,7 @@ Close.MouseButton1Click:Connect(function()
     CONFIG.teleportToOre = false
     CONFIG.autoSell = false
     CONFIG.espOre = false
-    if ScreenGui and ScreenGui.Parent then ScreenGui:Destroy() end
-    _G.SWILL_DRILL_GUI = nil
+    ScreenGui:Destroy()
 end)
 
 -- ===== ФУНКЦИИ =====
@@ -135,7 +133,7 @@ local function findNearestOre()
 end
 
 task.spawn(function()
-    while _G.SWILL_DRILL_GUI and _G.SWILL_DRILL_GUI.Parent do
+    while ScreenGui.Parent do
         if CONFIG.autoClick then
             VirtualUser:CaptureController()
             VirtualUser:ClickButton1(Vector2.new(0, 0))
@@ -145,7 +143,7 @@ task.spawn(function()
 end)
 
 task.spawn(function()
-    while _G.SWILL_DRILL_GUI and _G.SWILL_DRILL_GUI.Parent do
+    while ScreenGui.Parent do
         if CONFIG.teleportToOre == true then
             local ore = findNearestOre()
             local char = LocalPlayer.Character
@@ -158,7 +156,7 @@ task.spawn(function()
 end)
 
 task.spawn(function()
-    while _G.SWILL_DRILL_GUI and _G.SWILL_DRILL_GUI.Parent do
+    while ScreenGui.Parent do
         if CONFIG.autoSell then
             for _, obj in ipairs(workspace:GetDescendants()) do
                 if obj:IsA("ProximityPrompt") and obj.ActionText:lower():find("sell") then
@@ -176,7 +174,7 @@ end)
 
 local highlights = {}
 task.spawn(function()
-    while _G.SWILL_DRILL_GUI and _G.SWILL_DRILL_GUI.Parent do
+    while ScreenGui.Parent do
         if CONFIG.espOre then
             for _, obj in ipairs(workspace:GetDescendants()) do
                 if obj:IsA("BasePart") and (obj.Name:lower():find("ore") or obj.Name:lower():find("rock") or obj.Name:lower():find("crystal")) then
@@ -200,4 +198,4 @@ task.spawn(function()
     end
 end)
 
-print("[SWILL] GUI menu loaded. Teleport OFF by default.")
+print("[SWILL] GUI loaded. Menu -> PlayerGui.SWILL_DrillMenu")
