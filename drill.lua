@@ -1,26 +1,40 @@
--- SWILL // Drill to Earth Core - v6 (anti double-run + safe PlayerGui)
+-- SWILL // Drill to Earth Core - v9 (remote collect, no TP, drill excluded)
 
 local Players = game:GetService("Players")
 local VirtualUser = game:GetService("VirtualUser")
 local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 
--- Защита от повторного запуска
 if _G.SWILL_RUNNING then
     pcall(function() _G.SWILL_RUNNING = false end)
-    task.wait(0.2)
+    task.wait(0.3)
 end
 _G.SWILL_RUNNING = true
 local RUNNING = true
 
 local LocalPlayer = Players.LocalPlayer
+local waited = 0
+while not LocalPlayer and waited < 30 do
+    task.wait(0.5)
+    waited = waited + 0.5
+    LocalPlayer = Players.LocalPlayer
+end
 if not LocalPlayer then
-    LocalPlayer = Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
+    warn("[SWILL] LocalPlayer not found after 30s, abort")
+    _G.SWILL_RUNNING = false
+    return
 end
 
-local PlayerGui = LocalPlayer:WaitForChild("PlayerGui", 10)
+local PlayerGui = LocalPlayer:FindFirstChild("PlayerGui")
+waited = 0
+while not PlayerGui and waited < 30 do
+    task.wait(0.5)
+    waited = waited + 0.5
+    PlayerGui = LocalPlayer:FindFirstChild("PlayerGui")
+end
 if not PlayerGui then
-    warn("[SWILL] PlayerGui not found, abort")
+    warn("[SWILL] PlayerGui not found after 30s, abort")
+    _G.SWILL_RUNNING = false
     return
 end
 
@@ -30,7 +44,7 @@ for _, g in ipairs(PlayerGui:GetChildren()) do
     end
 end
 
-task.wait(0.1)
+task.wait(0.2)
 
 local CONFIG = {
     autoClick = false,
@@ -52,10 +66,18 @@ local CONFIG = {
     noclip = false,
 }
 
-local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "SWILL_DrillMenu_v4"
-ScreenGui.ResetOnSpawn = false
-ScreenGui.Parent = PlayerGui
+local ScreenGui
+local ok, err = pcall(function()
+    ScreenGui = Instance.new("ScreenGui")
+    ScreenGui.Name = "SWILL_DrillMenu_v4"
+    ScreenGui.ResetOnSpawn = false
+    ScreenGui.Parent = PlayerGui
+end)
+if not ok or not ScreenGui then
+    warn("[SWILL] GUI create failed:", err)
+    _G.SWILL_RUNNING = false
+    return
+end
 
 local Main = Instance.new("Frame")
 Main.Size = UDim2.new(0, 460, 0, 520)
@@ -439,6 +461,22 @@ local function findNearest(patterns, radius)
     return nearest
 end
 
+local function isDrillOrMachine(name)
+    local n = name:lower()
+    return n:find("drill") or n:find("bore") or n:find("machine")
+        or n:find("rig") or n:find("cutter") or n:find("excavator")
+        or n:find("tower") or n:find("platform")
+end
+
+local function isLootName(name)
+    local n = name:lower()
+    return n:find("loot") or n:find("drop") or n:find("pickup")
+        or n:find("coin") or n:find("gem") or n:find("cash")
+        or n:find("money") or n:find("diamond") or n:find("gold")
+        or n:find("silver") or n:find("reward") or n:find("item")
+        or n:find("resource") or n:find("bag") or n:find("chest")
+end
+
 local function tryCollect(obj)
     local prompt = obj:FindFirstChildOfClass("ProximityPrompt")
         or (obj:FindFirstAncestorOfClass("Model") and obj:FindFirstAncestorOfClass("Model"):FindFirstChildOfClass("ProximityPrompt"))
@@ -474,6 +512,7 @@ local function tryCollect(obj)
     end
 end
 
+-- Auto Collect Loot: ТОЛЬКО удалённый сбор, БЕЗ телепорта, бур исключён
 task.spawn(function()
     while RUNNING and ScreenGui and ScreenGui.Parent do
         if CONFIG.autoCollectLoot then
@@ -483,16 +522,12 @@ task.spawn(function()
                 local rootPos = hrp.Position
                 for _, obj in ipairs(workspace:GetDescendants()) do
                     if obj:IsA("BasePart") then
-                        local n = obj.Name:lower()
-                        local isLoot = n:find("loot") or n:find("drop") or n:find("pickup")
-                            or n:find("coin") or n:find("gem") or n:find("cash")
-                            or n:find("money") or n:find("ore") or n:find("crystal")
-                            or n:find("diamond") or n:find("gold") or n:find("silver")
-                            or n:find("reward") or n:find("item")
-                        if isLoot then
-                            local dist = (obj.Position - rootPos).Magnitude
-                            if dist <= CONFIG.collectRadius then
-                                tryCollect(obj)
+                        if not isDrillOrMachine(obj.Name) and not isDrillOrMachine(obj.Parent and obj.Parent.Name or "") then
+                            if isLootName(obj.Name) then
+                                local dist = (obj.Position - rootPos).Magnitude
+                                if dist <= CONFIG.collectRadius then
+                                    tryCollect(obj)
+                                end
                             end
                         end
                     end
@@ -674,4 +709,4 @@ task.spawn(function()
     end
 end)
 
-print("[SWILL] GUI v6 loaded. Name: SWILL_DrillMenu_v4")
+print("[SWILL] GUI v9 loaded. Remote collect ON, no TP in loot, drill excluded.")
