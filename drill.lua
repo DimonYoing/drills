@@ -1,7 +1,9 @@
--- SWILL // Drill to Earth Core - Full GUI v2
+-- SWILL // Drill to Earth Core - Tabbed GUI v3
 
 local Players = game:GetService("Players")
 local VirtualUser = game:GetService("VirtualUser")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 local LocalPlayer = Players.LocalPlayer
 
 for _, old in ipairs(LocalPlayer.PlayerGui:GetChildren()) do
@@ -14,6 +16,7 @@ local CONFIG = {
     autoSell = false,
     sellInterval = 5,
     teleportToOre = false,
+    teleportToDrill = false,
     oreScanRadius = 500,
     espOre = false,
     autoCollectLoot = false,
@@ -25,6 +28,7 @@ local CONFIG = {
     speedValue = 16,
     flyEnabled = false,
     flySpeed = 50,
+    noclip = false,
 }
 
 -- ===== GUI =====
@@ -34,34 +38,28 @@ ScreenGui.ResetOnSpawn = false
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
--- Главное окно
 local Main = Instance.new("Frame")
-Main.Size = UDim2.new(0, 420, 0, 560)
-Main.Position = UDim2.new(0.5, -210, 0.5, -280)
-Main.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+Main.Size = UDim2.new(0, 460, 0, 520)
+Main.Position = UDim2.new(0.5, -230, 0.5, -260)
+Main.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
 Main.BorderSizePixel = 0
 Main.Active = true
 Main.Draggable = true
 Main.Parent = ScreenGui
-
-local MainCorner = Instance.new("UICorner")
-MainCorner.CornerRadius = UDim.new(0, 12)
-MainCorner.Parent = Main
+local MC = Instance.new("UICorner") MC.CornerRadius = UDim.new(0, 14) MC.Parent = Main
+local MS = Instance.new("UIStroke") MS.Color = Color3.fromRGB(45, 45, 70) MS.Thickness = 1.5 MS.Parent = Main
 
 -- Заголовок
 local Header = Instance.new("Frame")
-Header.Size = UDim2.new(1, 0, 0, 48)
-Header.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
+Header.Size = UDim2.new(1, 0, 0, 46)
+Header.BackgroundColor3 = Color3.fromRGB(22, 22, 32)
 Header.BorderSizePixel = 0
 Header.Parent = Main
-
-local HeaderCorner = Instance.new("UICorner")
-HeaderCorner.CornerRadius = UDim.new(0, 12)
-HeaderCorner.Parent = Header
+local HC = Instance.new("UICorner") HC.CornerRadius = UDim.new(0, 14) HC.Parent = Header
 
 local Title = Instance.new("TextLabel")
-Title.Size = UDim2.new(1, -100, 1, 0)
-Title.Position = UDim2.new(0, 16, 0, 0)
+Title.Size = UDim2.new(1, -110, 1, 0)
+Title.Position = UDim2.new(0, 18, 0, 0)
 Title.BackgroundTransparency = 1
 Title.Text = "SWILL // Drill to Earth Core"
 Title.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -70,83 +68,110 @@ Title.TextSize = 15
 Title.TextXAlignment = Enum.TextXAlignment.Left
 Title.Parent = Header
 
-local MinimizeBtn = Instance.new("TextButton")
-MinimizeBtn.Size = UDim2.new(0, 32, 0, 32)
-MinimizeBtn.Position = UDim2.new(1, -72, 0, 8)
-MinimizeBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 60)
-MinimizeBtn.BorderSizePixel = 0
-MinimizeBtn.Text = "—"
-MinimizeBtn.TextColor3 = Color3.fromRGB(200, 200, 220)
-MinimizeBtn.Font = Enum.Font.GothamBold
-MinimizeBtn.TextSize = 16
-MinimizeBtn.Parent = Header
-local MinCorner = Instance.new("UICorner")
-MinCorner.CornerRadius = UDim.new(0, 6)
-MinCorner.Parent = MinimizeBtn
+local MinBtn = Instance.new("TextButton")
+MinBtn.Size = UDim2.new(0, 30, 0, 30)
+MinBtn.Position = UDim2.new(1, -70, 0, 8)
+MinBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 55)
+MinBtn.BorderSizePixel = 0
+MinBtn.Text = "—"
+MinBtn.TextColor3 = Color3.fromRGB(200, 200, 220)
+MinBtn.Font = Enum.Font.GothamBold
+MinBtn.TextSize = 16
+MinBtn.Parent = Header
+local MinC = Instance.new("UICorner") MinC.CornerRadius = UDim.new(0, 7) MinC.Parent = MinBtn
 
 local CloseBtn = Instance.new("TextButton")
-CloseBtn.Size = UDim2.new(0, 32, 0, 32)
+CloseBtn.Size = UDim2.new(0, 30, 0, 30)
 CloseBtn.Position = UDim2.new(1, -36, 0, 8)
-CloseBtn.BackgroundColor3 = Color3.fromRGB(70, 35, 35)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(60, 30, 30)
 CloseBtn.BorderSizePixel = 0
 CloseBtn.Text = "X"
 CloseBtn.TextColor3 = Color3.fromRGB(255, 100, 100)
 CloseBtn.Font = Enum.Font.GothamBold
 CloseBtn.TextSize = 14
 CloseBtn.Parent = Header
-local CloseCorner = Instance.new("UICorner")
-CloseCorner.CornerRadius = UDim.new(0, 6)
-CloseCorner.Parent = CloseBtn
+local CloseC = Instance.new("UICorner") CloseC.CornerRadius = UDim.new(0, 7) CloseC.Parent = CloseBtn
 
--- Скролл-контейнер
-local Scroll = Instance.new("ScrollingFrame")
-Scroll.Size = UDim2.new(1, -24, 1, -72)
-Scroll.Position = UDim2.new(0, 12, 0, 60)
-Scroll.BackgroundTransparency = 1
-Scroll.BorderSizePixel = 0
-Scroll.ScrollBarThickness = 4
-Scroll.ScrollBarImageColor3 = Color3.fromRGB(80, 80, 110)
-Scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-Scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-Scroll.Parent = Main
+-- Левая панель вкладок
+local Sidebar = Instance.new("Frame")
+Sidebar.Size = UDim2.new(0, 120, 1, -62)
+Sidebar.Position = UDim2.new(0, 12, 0, 54)
+Sidebar.BackgroundTransparency = 1
+Sidebar.Parent = Main
+local SideList = Instance.new("UIListLayout")
+SideList.Padding = UDim.new(0, 6)
+SideList.Parent = Sidebar
 
-local List = Instance.new("UIListLayout")
-List.Padding = UDim.new(0, 8)
-List.SortOrder = Enum.SortOrder.LayoutOrder
-List.Parent = Scroll
+-- Контент
+local Content = Instance.new("Frame")
+Content.Size = UDim2.new(1, -156, 1, -62)
+Content.Position = UDim2.new(0, 144, 0, 54)
+Content.BackgroundTransparency = 1
+Content.Parent = Main
 
--- ===== ЭЛЕМЕНТЫ =====
-local function section(text)
-    local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(1, 0, 0, 26)
-    lbl.BackgroundTransparency = 1
-    lbl.Text = text
-    lbl.TextColor3 = Color3.fromRGB(130, 130, 170)
-    lbl.Font = Enum.Font.GothamBold
-    lbl.TextSize = 12
-    lbl.TextXAlignment = Enum.TextXAlignment.Left
-    lbl.Parent = Scroll
+-- Страницы
+local pages = {}
+local function createPage(name)
+    local page = Instance.new("ScrollingFrame")
+    page.Name = name
+    page.Size = UDim2.new(1, 0, 1, 0)
+    page.BackgroundTransparency = 1
+    page.BorderSizePixel = 0
+    page.ScrollBarThickness = 4
+    page.ScrollBarImageColor3 = Color3.fromRGB(70, 70, 110)
+    page.CanvasSize = UDim2.new(0, 0, 0, 0)
+    page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    page.Visible = false
+    page.Parent = Content
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0, 8)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Parent = page
+    pages[name] = page
+    return page
 end
 
-local function toggle(text, key, default)
+local function createTabButton(name)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 0, 36)
+    btn.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+    btn.BorderSizePixel = 0
+    btn.Text = name
+    btn.TextColor3 = Color3.fromRGB(180, 180, 200)
+    btn.Font = Enum.Font.Gotham
+    btn.TextSize = 13
+    btn.Parent = Sidebar
+    local c = Instance.new("UICorner") c.CornerRadius = UDim.new(0, 8) c.Parent = btn
+    btn.MouseButton1Click:Connect(function()
+        for n, p in pairs(pages) do p.Visible = (n == name) end
+        for _, b in ipairs(Sidebar:GetChildren()) do
+            if b:IsA("TextButton") then
+                b.BackgroundColor3 = (b.Text == name) and Color3.fromRGB(55, 90, 150) or Color3.fromRGB(25, 25, 35)
+                b.TextColor3 = (b.Text == name) and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(180, 180, 200)
+            end
+        end
+    end)
+    return btn
+end
+
+-- ===== ЭЛЕМЕНТЫ =====
+local function toggle(parent, text, key, default)
     CONFIG[key] = default or false
     local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, 0, 0, 38)
-    btn.BackgroundColor3 = Color3.fromRGB(30, 30, 42)
+    btn.Size = UDim2.new(1, 0, 0, 40)
+    btn.BackgroundColor3 = Color3.fromRGB(25, 25, 36)
     btn.BorderSizePixel = 0
     btn.Text = ""
     btn.AutoButtonColor = false
-    btn.Parent = Scroll
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, 8)
-    c.Parent = btn
+    btn.Parent = parent
+    local c = Instance.new("UICorner") c.CornerRadius = UDim.new(0, 9) c.Parent = btn
 
     local lbl = Instance.new("TextLabel")
     lbl.Size = UDim2.new(1, -70, 1, 0)
-    lbl.Position = UDim2.new(0, 12, 0, 0)
+    lbl.Position = UDim2.new(0, 14, 0, 0)
     lbl.BackgroundTransparency = 1
     lbl.Text = text
-    lbl.TextColor3 = Color3.fromRGB(220, 220, 235)
+    lbl.TextColor3 = Color3.fromRGB(225, 225, 240)
     lbl.Font = Enum.Font.Gotham
     lbl.TextSize = 13
     lbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -155,12 +180,10 @@ local function toggle(text, key, default)
     local sw = Instance.new("Frame")
     sw.Size = UDim2.new(0, 44, 0, 22)
     sw.Position = UDim2.new(1, -56, 0.5, -11)
-    sw.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
+    sw.BackgroundColor3 = Color3.fromRGB(55, 55, 75)
     sw.BorderSizePixel = 0
     sw.Parent = btn
-    local swc = Instance.new("UICorner")
-    swc.CornerRadius = UDim.new(1, 0)
-    swc.Parent = sw
+    local swc = Instance.new("UICorner") swc.CornerRadius = UDim.new(1, 0) swc.Parent = sw
 
     local dot = Instance.new("Frame")
     dot.Size = UDim2.new(0, 16, 0, 16)
@@ -168,69 +191,57 @@ local function toggle(text, key, default)
     dot.BackgroundColor3 = Color3.fromRGB(200, 200, 220)
     dot.BorderSizePixel = 0
     dot.Parent = sw
-    local dotc = Instance.new("UICorner")
-    dotc.CornerRadius = UDim.new(1, 0)
-    dotc.Parent = dot
+    local dotc = Instance.new("UICorner") dotc.CornerRadius = UDim.new(1, 0) dotc.Parent = dot
 
     local function refresh()
         if CONFIG[key] then
-            sw.BackgroundColor3 = Color3.fromRGB(70, 130, 200)
+            sw.BackgroundColor3 = Color3.fromRGB(65, 130, 210)
             dot.Position = UDim2.new(1, -19, 0.5, -8)
             dot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
         else
-            sw.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
+            sw.BackgroundColor3 = Color3.fromRGB(55, 55, 75)
             dot.Position = UDim2.new(0, 3, 0.5, -8)
             dot.BackgroundColor3 = Color3.fromRGB(200, 200, 220)
         end
     end
     refresh()
-
-    btn.MouseButton1Click:Connect(function()
-        CONFIG[key] = not CONFIG[key]
-        refresh()
-    end)
+    btn.MouseButton1Click:Connect(function() CONFIG[key] = not CONFIG[key] refresh() end)
 end
 
-local function slider(text, key, min, max, default, suffix)
+local function slider(parent, text, key, min, max, default, suffix)
     CONFIG[key] = default
     local frame = Instance.new("Frame")
-    frame.Size = UDim2.new(1, 0, 0, 56)
-    frame.BackgroundColor3 = Color3.fromRGB(30, 30, 42)
+    frame.Size = UDim2.new(1, 0, 0, 58)
+    frame.BackgroundColor3 = Color3.fromRGB(25, 25, 36)
     frame.BorderSizePixel = 0
-    frame.Parent = Scroll
-    local fc = Instance.new("UICorner")
-    fc.CornerRadius = UDim.new(0, 8)
-    fc.Parent = frame
+    frame.Parent = parent
+    local fc = Instance.new("UICorner") fc.CornerRadius = UDim.new(0, 9) fc.Parent = frame
 
     local lbl = Instance.new("TextLabel")
     lbl.Size = UDim2.new(1, -24, 0, 22)
-    lbl.Position = UDim2.new(0, 12, 0, 4)
+    lbl.Position = UDim2.new(0, 14, 0, 5)
     lbl.BackgroundTransparency = 1
     lbl.Text = text .. ": " .. tostring(default) .. (suffix or "")
-    lbl.TextColor3 = Color3.fromRGB(220, 220, 235)
+    lbl.TextColor3 = Color3.fromRGB(225, 225, 240)
     lbl.Font = Enum.Font.Gotham
     lbl.TextSize = 13
     lbl.TextXAlignment = Enum.TextXAlignment.Left
     lbl.Parent = frame
 
     local bar = Instance.new("Frame")
-    bar.Size = UDim2.new(1, -24, 0, 6)
-    bar.Position = UDim2.new(0, 12, 0, 38)
-    bar.BackgroundColor3 = Color3.fromRGB(55, 55, 75)
+    bar.Size = UDim2.new(1, -28, 0, 6)
+    bar.Position = UDim2.new(0, 14, 0, 38)
+    bar.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
     bar.BorderSizePixel = 0
     bar.Parent = frame
-    local bc = Instance.new("UICorner")
-    bc.CornerRadius = UDim.new(1, 0)
-    bc.Parent = bar
+    local bc = Instance.new("UICorner") bc.CornerRadius = UDim.new(1, 0) bc.Parent = bar
 
     local fill = Instance.new("Frame")
     fill.Size = UDim2.new((default - min) / (max - min), 0, 1, 0)
-    fill.BackgroundColor3 = Color3.fromRGB(70, 130, 200)
+    fill.BackgroundColor3 = Color3.fromRGB(65, 130, 210)
     fill.BorderSizePixel = 0
     fill.Parent = bar
-    local fillc = Instance.new("UICorner")
-    fillc.CornerRadius = UDim.new(1, 0)
-    fillc.Parent = fill
+    local fillc = Instance.new("UICorner") fillc.CornerRadius = UDim.new(1, 0) fillc.Parent = fill
 
     local knob = Instance.new("Frame")
     knob.Size = UDim2.new(0, 14, 0, 14)
@@ -238,9 +249,7 @@ local function slider(text, key, min, max, default, suffix)
     knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
     knob.BorderSizePixel = 0
     knob.Parent = bar
-    local kc = Instance.new("UICorner")
-    kc.CornerRadius = UDim.new(1, 0)
-    kc.Parent = knob
+    local kc = Instance.new("UICorner") kc.CornerRadius = UDim.new(1, 0) kc.Parent = knob
 
     local dragging = false
     local function setFromX(x)
@@ -253,54 +262,106 @@ local function slider(text, key, min, max, default, suffix)
         knob.Position = UDim2.new(t, -7, 0.5, -7)
         lbl.Text = text .. ": " .. tostring(val) .. (suffix or "")
     end
-
     bar.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            setFromX(input.Position.X)
+            dragging = true setFromX(input.Position.X)
         end
     end)
     bar.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = false
-        end
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
     end)
-    game:GetService("UserInputService").InputChanged:Connect(function(input)
+    UIS.InputChanged:Connect(function(input)
         if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
             setFromX(input.Position.X)
         end
     end)
 end
 
--- ===== СЕКЦИИ =====
-section("КОПАНИЕ")
-toggle("Auto Click (копать)", "autoClick", false)
-toggle("Teleport to Ore", "teleportToOre", false)
-slider("Scan Radius", "oreScanRadius", 50, 2000, 500, " studs")
-toggle("ESP Ore (подсветка)", "espOre", false)
+local function button(parent, text, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 0, 38)
+    btn.BackgroundColor3 = Color3.fromRGB(40, 70, 120)
+    btn.BorderSizePixel = 0
+    btn.Text = text
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 13
+    btn.Parent = parent
+    local c = Instance.new("UICorner") c.CornerRadius = UDim.new(0, 9) c.Parent = btn
+    btn.MouseButton1Click:Connect(callback)
+end
 
-section("ЛУТ И ПРОДАЖА")
-toggle("Auto Collect Loot", "autoCollectLoot", false)
-slider("Collect Radius", "collectRadius", 10, 500, 100, " studs")
-toggle("Auto Sell", "autoSell", false)
-slider("Sell Interval", "sellInterval", 1, 30, 5, " сек")
+-- ===== СТРАНИЦЫ =====
+local pDig = createPage("Копание")
+local pLoot = createPage("Лут")
+local pChar = createPage("Персонаж")
+local pMisc = createPage("Разное")
 
-section("ПРОКАЧКА")
-toggle("Auto Upgrade", "autoUpgrade", false)
-toggle("Auto Rebirth", "autoRebirth", false)
+createTabButton("Копание")
+createTabButton("Лут")
+createTabButton("Персонаж")
+createTabButton("Разное")
 
-section("ПЕРСОНАЖ")
-toggle("Anti AFK", "antiAfk", true)
-toggle("Speed Hack", "speedEnabled", false)
-slider("Speed Value", "speedValue", 16, 200, 16, "")
-toggle("Fly", "flyEnabled", false)
-slider("Fly Speed", "flySpeed", 10, 200, 50, "")
+-- Копание
+toggle(pDig, "Auto Click (копать)", "autoClick", false)
+toggle(pDig, "Teleport to Ore", "teleportToOre", false)
+slider(pDig, "Scan Radius", "oreScanRadius", 50, 2000, 500, " studs")
+toggle(pDig, "ESP Ore", "espOre", false)
+button(pDig, "TP к буру", function()
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    local best, bestDist = nil, math.huge
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("BasePart") and (obj.Name:lower():find("drill") or obj.Name:lower():find("bore") or obj.Name:lower():find("machine")) then
+            local d = (obj.Position - hrp.Position).Magnitude
+            if d < bestDist then bestDist = d best = obj end
+        end
+    end
+    if best then hrp.CFrame = CFrame.new(best.Position + Vector3.new(0, 4, 0)) end
+end)
+
+-- Лут
+toggle(pLoot, "Auto Collect Loot", "autoCollectLoot", false)
+slider(pLoot, "Collect Radius", "collectRadius", 10, 1000, 100, " studs")
+toggle(pLoot, "Auto Sell", "autoSell", false)
+slider(pLoot, "Sell Interval", "sellInterval", 1, 30, 5, " сек")
+toggle(pLoot, "Auto Upgrade", "autoUpgrade", false)
+toggle(pLoot, "Auto Rebirth", "autoRebirth", false)
+
+-- Персонаж
+toggle(pChar, "Anti AFK", "antiAfk", true)
+toggle(pChar, "Speed Hack", "speedEnabled", false)
+slider(pChar, "Speed Value", "speedValue", 16, 300, 16, "")
+toggle(pChar, "Fly", "flyEnabled", false)
+slider(pChar, "Fly Speed", "flySpeed", 10, 300, 50, "")
+toggle(pChar, "Noclip", "noclip", false)
+
+-- Разное
+button(pMisc, "Сбросить позицию (TP вверх)", function()
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if hrp then hrp.CFrame = hrp.CFrame + Vector3.new(0, 50, 0) end
+end)
+button(pMisc, "Перезагрузить персонажа", function()
+    local char = LocalPlayer.Character
+    if char then
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then hum.Health = 0 end
+    end
+end)
+
+-- Открыть первую вкладку
+for _, b in ipairs(Sidebar:GetChildren()) do
+    if b:IsA("TextButton") and b.Text == "Копание" then b:Fire("MouseButton1Click") end
+end
+pDig.Visible = true
 
 -- ===== СВОРАЧИВАНИЕ =====
 local FloatBtn = Instance.new("TextButton")
 FloatBtn.Size = UDim2.new(0, 56, 0, 56)
 FloatBtn.Position = UDim2.new(0.5, -28, 0.5, -28)
-FloatBtn.BackgroundColor3 = Color3.fromRGB(70, 130, 200)
+FloatBtn.BackgroundColor3 = Color3.fromRGB(65, 130, 210)
 FloatBtn.BorderSizePixel = 0
 FloatBtn.Text = "S"
 FloatBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -309,9 +370,7 @@ FloatBtn.TextSize = 22
 FloatBtn.Visible = false
 FloatBtn.Active = true
 FloatBtn.Parent = ScreenGui
-local FBCorner = Instance.new("UICorner")
-FBCorner.CornerRadius = UDim.new(1, 0)
-FBCorner.Parent = FloatBtn
+local FBC = Instance.new("UICorner") FBC.CornerRadius = UDim.new(1, 0) FBC.Parent = FloatBtn
 
 local function makeDraggable(frame, handle)
     local dragging, dragStart, startPos
@@ -321,13 +380,11 @@ local function makeDraggable(frame, handle)
             dragStart = input.Position
             startPos = frame.Position
             input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then
-                    dragging = false
-                end
+                if input.UserInputState == Enum.UserInputState.End then dragging = false end
             end)
         end
     end)
-    game:GetService("UserInputService").InputChanged:Connect(function(input)
+    UIS.InputChanged:Connect(function(input)
         if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
             local delta = input.Position - dragStart
             frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
@@ -336,53 +393,34 @@ local function makeDraggable(frame, handle)
 end
 makeDraggable(FloatBtn, FloatBtn)
 
-MinimizeBtn.MouseButton1Click:Connect(function()
-    Main.Visible = false
-    FloatBtn.Visible = true
-end)
-
-FloatBtn.MouseButton1Click:Connect(function()
-    Main.Visible = true
-    FloatBtn.Visible = false
-end)
+MinBtn.MouseButton1Click:Connect(function() Main.Visible = false FloatBtn.Visible = true end)
+FloatBtn.MouseButton1Click:Connect(function() Main.Visible = true FloatBtn.Visible = false end)
 
 CloseBtn.MouseButton1Click:Connect(function()
     for k in pairs(CONFIG) do
         if type(CONFIG[k]) == "boolean" then CONFIG[k] = false end
     end
-    CONFIG.antiAfk = false
     ScreenGui:Destroy()
 end)
 
 -- ===== ЛОГИКА =====
-local function findNearestOre()
+local function findNearest(patterns, radius)
     local nearest, nearestDist = nil, math.huge
     local char = LocalPlayer.Character
     if not char or not char:FindFirstChild("HumanoidRootPart") then return nil end
     local rootPos = char.HumanoidRootPart.Position
     for _, obj in ipairs(workspace:GetDescendants()) do
-        if obj:IsA("BasePart") and (obj.Name:lower():find("ore") or obj.Name:lower():find("rock") or obj.Name:lower():find("crystal")) then
-            local dist = (obj.Position - rootPos).Magnitude
-            if dist < nearestDist and dist <= CONFIG.oreScanRadius then
-                nearestDist = dist
-                nearest = obj
+        if obj:IsA("BasePart") then
+            local n = obj.Name:lower()
+            local match = false
+            for _, p in ipairs(patterns) do
+                if n:find(p) then match = true break end
             end
-        end
-    end
-    return nearest
-end
-
-local function findNearestLoot()
-    local nearest, nearestDist = nil, math.huge
-    local char = LocalPlayer.Character
-    if not char or not char:FindFirstChild("HumanoidRootPart") then return nil end
-    local rootPos = char.HumanoidRootPart.Position
-    for _, obj in ipairs(workspace:GetDescendants()) do
-        if obj:IsA("BasePart") and (obj.Name:lower():find("loot") or obj.Name:lower():find("drop") or obj.Name:lower():find("pickup") or obj.Name:lower():find("coin") or obj.Name:lower():find("gem")) then
-            local dist = (obj.Position - rootPos).Magnitude
-            if dist < nearestDist and dist <= CONFIG.collectRadius then
-                nearestDist = dist
-                nearest = obj
+            if match then
+                local dist = (obj.Position - rootPos).Magnitude
+                if dist < nearestDist and dist <= radius then
+                    nearestDist = dist nearest = obj
+                end
             end
         end
     end
@@ -404,7 +442,7 @@ end)
 task.spawn(function()
     while ScreenGui.Parent do
         if CONFIG.teleportToOre then
-            local ore = findNearestOre()
+            local ore = findNearest({"ore", "rock", "crystal"}, CONFIG.oreScanRadius)
             local char = LocalPlayer.Character
             if ore and char and char:FindFirstChild("HumanoidRootPart") then
                 char.HumanoidRootPart.CFrame = CFrame.new(ore.Position + Vector3.new(0, 3, 0))
@@ -414,17 +452,24 @@ task.spawn(function()
     end
 end)
 
--- Auto Collect Loot
+-- Auto Collect Loot (расширенные паттерны + сбор по клику/касанию)
 task.spawn(function()
     while ScreenGui.Parent do
         if CONFIG.autoCollectLoot then
-            local loot = findNearestLoot()
+            local loot = findNearest({"loot", "drop", "pickup", "coin", "gem", "cash", "money", "ore", "crystal"}, CONFIG.collectRadius)
             local char = LocalPlayer.Character
             if loot and char and char:FindFirstChild("HumanoidRootPart") then
                 char.HumanoidRootPart.CFrame = CFrame.new(loot.Position + Vector3.new(0, 3, 0))
+                -- попытка активировать, если есть ProximityPrompt
+                local prompt = loot:FindFirstChildOfClass("ProximityPrompt")
+                if prompt then
+                    prompt:InputHoldBegin()
+                    task.wait(0.1)
+                    prompt:InputHoldEnd()
+                end
             end
         end
-        task.wait(0.3)
+        task.wait(0.25)
     end
 end)
 
@@ -434,9 +479,7 @@ task.spawn(function()
         if CONFIG.autoSell then
             for _, obj in ipairs(workspace:GetDescendants()) do
                 if obj:IsA("ProximityPrompt") and obj.ActionText:lower():find("sell") then
-                    obj:InputHoldBegin()
-                    task.wait(0.1)
-                    obj:InputHoldEnd()
+                    obj:InputHoldBegin() task.wait(0.1) obj:InputHoldEnd()
                 elseif obj:IsA("TextButton") and obj.Text:lower():find("sell") then
                     obj:Activate()
                 end
@@ -452,9 +495,7 @@ task.spawn(function()
         if CONFIG.autoUpgrade then
             for _, obj in ipairs(workspace:GetDescendants()) do
                 if obj:IsA("ProximityPrompt") and (obj.ActionText:lower():find("upgrade") or obj.ActionText:lower():find("buy")) then
-                    obj:InputHoldBegin()
-                    task.wait(0.1)
-                    obj:InputHoldEnd()
+                    obj:InputHoldBegin() task.wait(0.1) obj:InputHoldEnd()
                 elseif obj:IsA("TextButton") and (obj.Text:lower():find("upgrade") or obj.Text:lower():find("buy")) then
                     obj:Activate()
                 end
@@ -470,9 +511,7 @@ task.spawn(function()
         if CONFIG.autoRebirth then
             for _, obj in ipairs(workspace:GetDescendants()) do
                 if obj:IsA("ProximityPrompt") and obj.ActionText:lower():find("rebirth") then
-                    obj:InputHoldBegin()
-                    task.wait(0.1)
-                    obj:InputHoldEnd()
+                    obj:InputHoldBegin() task.wait(0.1) obj:InputHoldEnd()
                 elseif obj:IsA("TextButton") and obj.Text:lower():find("rebirth") then
                     obj:Activate()
                 end
@@ -482,7 +521,7 @@ task.spawn(function()
     end
 end)
 
--- ESP Ore
+-- ESP
 local highlights = {}
 task.spawn(function()
     while ScreenGui.Parent do
@@ -536,12 +575,27 @@ task.spawn(function()
     end
 end)
 
--- Fly
-local flyBV, flyBG, flyConnection
+-- Noclip
+task.spawn(function()
+    while ScreenGui.Parent do
+        if CONFIG.noclip then
+            local char = LocalPlayer.Character
+            if char then
+                for _, part in ipairs(char:GetDescendants()) do
+                    if part:IsA("BasePart") then part.CanCollide = false end
+                end
+            end
+        end
+        task.wait(0.2)
+    end
+end)
+
+-- Fly (плавный, через BodyVelocity + BodyGyro, управление WASD + Space/Ctrl)
+local flyBV, flyBG, flyConn
 local function stopFly()
     if flyBV then flyBV:Destroy() flyBV = nil end
     if flyBG then flyBG:Destroy() flyBG = nil end
-    if flyConnection then flyConnection:Disconnect() flyConnection = nil end
+    if flyConn then flyConn:Disconnect() flyConn = nil end
 end
 task.spawn(function()
     while ScreenGui.Parent do
@@ -556,22 +610,17 @@ task.spawn(function()
             flyBG.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
             flyBG.P = 1e4
             flyBG.Parent = hrp
-            flyConnection = game:GetService("RunService").Heartbeat:Connect(function()
+            flyConn = RunService.Heartbeat:Connect(function()
                 local cam = workspace.CurrentCamera
                 local move = Vector3.zero
-                local uis = game:GetService("UserInputService")
-                if uis:IsKeyDown(Enum.KeyCode.W) then move += cam.CFrame.LookVector end
-                if uis:IsKeyDown(Enum.KeyCode.S) then move -= cam.CFrame.LookVector end
-                if uis:IsKeyDown(Enum.KeyCode.A) then move -= cam.CFrame.RightVector end
-                if uis:IsKeyDown(Enum.KeyCode.D) then move += cam.CFrame.RightVector end
-                if uis:IsKeyDown(Enum.KeyCode.Space) then move += Vector3.new(0, 1, 0) end
-                if uis:IsKeyDown(Enum.KeyCode.LeftControl) then move -= Vector3.new(0, 1, 0) end
-                if flyBV and flyBV.Parent then
-                    flyBV.Velocity = move * CONFIG.flySpeed
-                end
-                if flyBG and flyBG.Parent then
-                    flyBG.CFrame = cam.CFrame
-                end
+                if UIS:IsKeyDown(Enum.KeyCode.W) then move += cam.CFrame.LookVector end
+                if UIS:IsKeyDown(Enum.KeyCode.S) then move -= cam.CFrame.LookVector end
+                if UIS:IsKeyDown(Enum.KeyCode.A) then move -= cam.CFrame.RightVector end
+                if UIS:IsKeyDown(Enum.KeyCode.D) then move += cam.CFrame.RightVector end
+                if UIS:IsKeyDown(Enum.KeyCode.Space) then move += Vector3.new(0, 1, 0) end
+                if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then move -= Vector3.new(0, 1, 0) end
+                if flyBV and flyBV.Parent then flyBV.Velocity = move * CONFIG.flySpeed end
+                if flyBG and flyBG.Parent then flyBG.CFrame = cam.CFrame end
             end)
         elseif not CONFIG.flyEnabled and flyBV then
             stopFly()
@@ -580,4 +629,4 @@ task.spawn(function()
     end
 end)
 
-print("[SWILL] Full GUI v2 loaded.")
+print("[SWILL] Tabbed GUI v3 loaded.")
