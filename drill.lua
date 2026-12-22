@@ -1,4 +1,4 @@
--- SWILL // Drill to Earth Core - v10 (global remote collect, no TP, drill excluded)
+-- SWILL // Drill to Earth Core - v10 full (global remote collect, no TP in loot)
 
 local Players = game:GetService("Players")
 local VirtualUser = game:GetService("VirtualUser")
@@ -20,7 +20,7 @@ while not LocalPlayer and waited < 30 do
     LocalPlayer = Players.LocalPlayer
 end
 if not LocalPlayer then
-    warn("[SWILL] LocalPlayer not found after 30s, abort")
+    warn("[SWILL] LocalPlayer not found, abort")
     _G.SWILL_RUNNING = false
     return
 end
@@ -33,7 +33,7 @@ while not PlayerGui and waited < 30 do
     PlayerGui = LocalPlayer:FindFirstChild("PlayerGui")
 end
 if not PlayerGui then
-    warn("[SWILL] PlayerGui not found after 30s, abort")
+    warn("[SWILL] PlayerGui not found, abort")
     _G.SWILL_RUNNING = false
     return
 end
@@ -43,7 +43,6 @@ for _, g in ipairs(PlayerGui:GetChildren()) do
         pcall(function() g:Destroy() end)
     end
 end
-
 task.wait(0.2)
 
 local CONFIG = {
@@ -69,7 +68,7 @@ local CONFIG = {
 local ScreenGui
 local ok, err = pcall(function()
     ScreenGui = Instance.new("ScreenGui")
-    ScreenGui.Name = "SWILL_DrillMenu_v4"
+    ScreenGui.Name = "SWILL_DrillMenu"
     ScreenGui.ResetOnSpawn = false
     ScreenGui.Parent = PlayerGui
 end)
@@ -190,9 +189,7 @@ local function createTabButton(name)
     btn.TextSize = 13
     btn.Parent = Sidebar
     local c = Instance.new("UICorner") c.CornerRadius = UDim.new(0, 8) c.Parent = btn
-    btn.MouseButton1Click:Connect(function()
-        selectTab(name)
-    end)
+    btn.MouseButton1Click:Connect(function() selectTab(name) end)
     return btn
 end
 
@@ -477,7 +474,6 @@ local function isLootName(name)
         or n:find("resource") or n:find("bag") or n:find("chest")
 end
 
--- Глобальные ремоуты
 local function getAllRemotes()
     local list = {}
     local roots = {
@@ -746,3 +742,13 @@ task.spawn(function()
                 if UIS:IsKeyDown(Enum.KeyCode.Space) then move += Vector3.new(0, 1, 0) end
                 if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then move -= Vector3.new(0, 1, 0) end
                 if flyBV and flyBV.Parent then flyBV.Velocity = move * CONFIG.flySpeed end
+                if flyBG and flyBG.Parent then flyBG.CFrame = cam.CFrame end
+            end)
+        elseif not CONFIG.flyEnabled and flyBV then
+            stopFly()
+        end
+        task.wait(0.2)
+    end
+end)
+
+print("[SWILL
