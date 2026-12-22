@@ -1,18 +1,36 @@
--- SWILL // Drill to Earth Core - v5 (fix nil Parent + remote collect)
+-- SWILL // Drill to Earth Core - v6 (anti double-run + safe PlayerGui)
 
 local Players = game:GetService("Players")
 local VirtualUser = game:GetService("VirtualUser")
 local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
-local LocalPlayer = Players.LocalPlayer
 
+-- Защита от повторного запуска
+if _G.SWILL_RUNNING then
+    pcall(function() _G.SWILL_RUNNING = false end)
+    task.wait(0.2)
+end
+_G.SWILL_RUNNING = true
 local RUNNING = true
 
-for _, g in ipairs(LocalPlayer.PlayerGui:GetChildren()) do
+local LocalPlayer = Players.LocalPlayer
+if not LocalPlayer then
+    LocalPlayer = Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
+end
+
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui", 10)
+if not PlayerGui then
+    warn("[SWILL] PlayerGui not found, abort")
+    return
+end
+
+for _, g in ipairs(PlayerGui:GetChildren()) do
     if g.Name:find("SWILL") then
         pcall(function() g:Destroy() end)
     end
 end
+
+task.wait(0.1)
 
 local CONFIG = {
     autoClick = false,
@@ -37,7 +55,7 @@ local CONFIG = {
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "SWILL_DrillMenu_v4"
 ScreenGui.ResetOnSpawn = false
-ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+ScreenGui.Parent = PlayerGui
 
 local Main = Instance.new("Frame")
 Main.Size = UDim2.new(0, 460, 0, 520)
@@ -389,6 +407,7 @@ FloatBtn.MouseButton1Click:Connect(function() Main.Visible = true FloatBtn.Visib
 
 CloseBtn.MouseButton1Click:Connect(function()
     RUNNING = false
+    _G.SWILL_RUNNING = false
     for k in pairs(CONFIG) do
         if type(CONFIG[k]) == "boolean" then CONFIG[k] = false end
     end
@@ -420,7 +439,6 @@ local function findNearest(patterns, radius)
     return nearest
 end
 
--- Remote collect (без телепорта)
 local function tryCollect(obj)
     local prompt = obj:FindFirstChildOfClass("ProximityPrompt")
         or (obj:FindFirstAncestorOfClass("Model") and obj:FindFirstAncestorOfClass("Model"):FindFirstChildOfClass("ProximityPrompt"))
@@ -656,4 +674,4 @@ task.spawn(function()
     end
 end)
 
-print("[SWILL] GUI v5 loaded. Name: SWILL_DrillMenu_v4")
+print("[SWILL] GUI v6 loaded. Name: SWILL_DrillMenu_v4")
