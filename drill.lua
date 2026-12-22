@@ -1,4 +1,4 @@
--- SWILL // Drill to Earth Core - v9 (remote collect, no TP, drill excluded)
+-- SWILL // Drill to Earth Core - v10 (global remote collect, no TP, drill excluded)
 
 local Players = game:GetService("Players")
 local VirtualUser = game:GetService("VirtualUser")
@@ -477,6 +477,33 @@ local function isLootName(name)
         or n:find("resource") or n:find("bag") or n:find("chest")
 end
 
+-- Глобальные ремоуты
+local function getAllRemotes()
+    local list = {}
+    local roots = {
+        game:GetService("ReplicatedStorage"),
+        game:GetService("ReplicatedFirst"),
+        LocalPlayer:FindFirstChild("PlayerScripts"),
+        LocalPlayer:FindFirstChild("PlayerGui"),
+    }
+    for _, root in ipairs(roots) do
+        if root then
+            for _, d in ipairs(root:GetDescendants()) do
+                if d:IsA("RemoteEvent") or d:IsA("RemoteFunction") then
+                    table.insert(list, d)
+                end
+            end
+        end
+    end
+    return list
+end
+
+local ALL_REMOTES = getAllRemotes()
+print("[SWILL] Remotes found:", #ALL_REMOTES)
+for _, r in ipairs(ALL_REMOTES) do
+    print("  -", r:GetFullName(), r.ClassName)
+end
+
 local function tryCollect(obj)
     local prompt = obj:FindFirstChildOfClass("ProximityPrompt")
         or (obj:FindFirstAncestorOfClass("Model") and obj:FindFirstAncestorOfClass("Model"):FindFirstChildOfClass("ProximityPrompt"))
@@ -502,17 +529,36 @@ local function tryCollect(obj)
     for _, child in ipairs(container:GetDescendants()) do
         if child:IsA("RemoteEvent") then
             pcall(function() child:FireServer(obj) end)
+            pcall(function() child:FireServer(obj.Name) end)
             pcall(function() child:FireServer() end)
         elseif child:IsA("RemoteFunction") then
             pcall(function() child:InvokeServer(obj) end)
+            pcall(function() child:InvokeServer(obj.Name) end)
             pcall(function() child:InvokeServer() end)
-        elseif child:IsA("BindableEvent") then
-            pcall(function() child:Fire(obj) end)
+        end
+    end
+
+    for _, r in ipairs(ALL_REMOTES) do
+        local rn = r.Name:lower()
+        if rn:find("collect") or rn:find("pickup") or rn:find("grab")
+            or rn:find("claim") or rn:find("take") or rn:find("loot")
+            or rn:find("drop") or rn:find("reward") or rn:find("item") then
+            if r:IsA("RemoteEvent") then
+                pcall(function() r:FireServer(obj) end)
+                pcall(function() r:FireServer(obj.Name) end)
+                pcall(function() r:FireServer(obj:GetFullName()) end)
+                pcall(function() r:FireServer() end)
+            elseif r:IsA("RemoteFunction") then
+                pcall(function() r:InvokeServer(obj) end)
+                pcall(function() r:InvokeServer(obj.Name) end)
+                pcall(function() r:InvokeServer(obj:GetFullName()) end)
+                pcall(function() r:InvokeServer() end)
+            end
         end
     end
 end
 
--- Auto Collect Loot: ТОЛЬКО удалённый сбор, БЕЗ телепорта, бур исключён
+-- Auto Collect Loot: удалённый сбор, без телепорта
 task.spawn(function()
     while RUNNING and ScreenGui and ScreenGui.Parent do
         if CONFIG.autoCollectLoot then
@@ -534,7 +580,7 @@ task.spawn(function()
                 end
             end
         end
-        task.wait(0.15)
+        task.wait(0.2)
     end
 end)
 
@@ -700,13 +746,3 @@ task.spawn(function()
                 if UIS:IsKeyDown(Enum.KeyCode.Space) then move += Vector3.new(0, 1, 0) end
                 if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then move -= Vector3.new(0, 1, 0) end
                 if flyBV and flyBV.Parent then flyBV.Velocity = move * CONFIG.flySpeed end
-                if flyBG and flyBG.Parent then flyBG.CFrame = cam.CFrame end
-            end)
-        elseif not CONFIG.flyEnabled and flyBV then
-            stopFly()
-        end
-        task.wait(0.2)
-    end
-end)
-
-print("[SWILL] GUI v9 loaded. Remote collect ON, no TP in loot, drill excluded.")
