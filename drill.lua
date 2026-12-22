@@ -1,4 +1,10 @@
--- SWILL // Drill to Earth Core - GUI Menu
+-- SWILL // Drill to Earth Core - GUI Menu (fixed)
+
+-- Защита от двойного запуска
+if _G.SWILL_DRILL_GUI then
+    pcall(function() _G.SWILL_DRILL_GUI:Destroy() end)
+end
+_G.SWILL_DRILL_GUI = nil
 
 local Players = game:GetService("Players")
 local VirtualUser = game:GetService("VirtualUser")
@@ -20,6 +26,7 @@ ScreenGui.Name = "SWILL_DrillMenu"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 if gethui then ScreenGui.Parent = gethui() else ScreenGui.Parent = game:GetService("CoreGui") end
+_G.SWILL_DRILL_GUI = ScreenGui
 
 local Frame = Instance.new("Frame")
 Frame.Size = UDim2.new(0, 260, 0, 340)
@@ -63,7 +70,6 @@ makeToggle("Teleport to Ore", 85, "teleportToOre")
 makeToggle("Auto Sell", 125, "autoSell")
 makeToggle("ESP Ore", 165, "espOre")
 
--- Слайдер радиуса
 local RadiusLabel = Instance.new("TextLabel")
 RadiusLabel.Size = UDim2.new(0.9, 0, 0, 22)
 RadiusLabel.Position = UDim2.new(0.05, 0, 0, 210)
@@ -102,11 +108,12 @@ Close.Font = Enum.Font.GothamBold
 Close.TextSize = 16
 Close.Parent = Frame
 Close.MouseButton1Click:Connect(function()
-    ScreenGui:Destroy()
     CONFIG.autoClick = false
     CONFIG.teleportToOre = false
     CONFIG.autoSell = false
     CONFIG.espOre = false
+    if ScreenGui and ScreenGui.Parent then ScreenGui:Destroy() end
+    _G.SWILL_DRILL_GUI = nil
 end)
 
 -- ===== ФУНКЦИИ =====
@@ -128,7 +135,7 @@ local function findNearestOre()
 end
 
 task.spawn(function()
-    while ScreenGui.Parent do
+    while _G.SWILL_DRILL_GUI and _G.SWILL_DRILL_GUI.Parent do
         if CONFIG.autoClick then
             VirtualUser:CaptureController()
             VirtualUser:ClickButton1(Vector2.new(0, 0))
@@ -138,8 +145,8 @@ task.spawn(function()
 end)
 
 task.spawn(function()
-    while ScreenGui.Parent do
-        if CONFIG.teleportToOre then
+    while _G.SWILL_DRILL_GUI and _G.SWILL_DRILL_GUI.Parent do
+        if CONFIG.teleportToOre == true then
             local ore = findNearestOre()
             local char = LocalPlayer.Character
             if ore and char and char:FindFirstChild("HumanoidRootPart") then
@@ -151,7 +158,7 @@ task.spawn(function()
 end)
 
 task.spawn(function()
-    while ScreenGui.Parent do
+    while _G.SWILL_DRILL_GUI and _G.SWILL_DRILL_GUI.Parent do
         if CONFIG.autoSell then
             for _, obj in ipairs(workspace:GetDescendants()) do
                 if obj:IsA("ProximityPrompt") and obj.ActionText:lower():find("sell") then
@@ -167,10 +174,9 @@ task.spawn(function()
     end
 end)
 
--- ESP руды
 local highlights = {}
 task.spawn(function()
-    while ScreenGui.Parent do
+    while _G.SWILL_DRILL_GUI and _G.SWILL_DRILL_GUI.Parent do
         if CONFIG.espOre then
             for _, obj in ipairs(workspace:GetDescendants()) do
                 if obj:IsA("BasePart") and (obj.Name:lower():find("ore") or obj.Name:lower():find("rock") or obj.Name:lower():find("crystal")) then
@@ -194,4 +200,4 @@ task.spawn(function()
     end
 end)
 
-print("[SWILL] GUI menu loaded.")
+print("[SWILL] GUI menu loaded. Teleport OFF by default.")
