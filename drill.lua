@@ -1,4 +1,4 @@
--- SWILL // Drill to Earth Core - v10 full
+-- SWILL // Drill to Earth Core - v11 (safe remote collect, no drop/take)
 
 local Players = game:GetService("Players")
 local VirtualUser = game:GetService("VirtualUser")
@@ -467,11 +467,22 @@ end
 
 local function isLootName(name)
     local n = name:lower()
-    return n:find("loot") or n:find("drop") or n:find("pickup")
+    return n:find("loot") or n:find("pickup")
         or n:find("coin") or n:find("gem") or n:find("cash")
         or n:find("money") or n:find("diamond") or n:find("gold")
-        or n:find("silver") or n:find("reward") or n:find("item")
+        or n:find("silver") or n:find("reward")
         or n:find("resource") or n:find("bag") or n:find("chest")
+end
+
+-- Только ремоуты, которые ТОЧНО собирают, а не выбрасывают
+local function isCollectRemoteName(name)
+    local n = name:lower()
+    if n:find("drop") or n:find("take") or n:find("claim") or n:find("discard") or n:find("throw") then
+        return false
+    end
+    return n:find("collect") or n:find("pickup") or n:find("grab")
+        or n:find("loot") or n:find("harvest") or n:find("obtain")
+        or n:find("additem") or n:find("giveitem") or n:find("pick")
 end
 
 local function getAllRemotes()
@@ -500,7 +511,20 @@ for _, r in ipairs(ALL_REMOTES) do
     print("  -", r:GetFullName(), r.ClassName)
 end
 
+-- Собираем ТОЛЬКО безопасные ремоуты (не drop/take/claim)
+local COLLECT_REMOTES = {}
+for _, r in ipairs(ALL_REMOTES) do
+    if isCollectRemoteName(r.Name) then
+        table.insert(COLLECT_REMOTES, r)
+    end
+end
+print("[SWILL] Collect remotes:", #COLLECT_REMOTES)
+for _, r in ipairs(COLLECT_REMOTES) do
+    print("  +", r:GetFullName(), r.ClassName)
+end
+
 local function tryCollect(obj)
+    -- 1) ProximityPrompt
     local prompt = obj:FindFirstChildOfClass("ProximityPrompt")
         or (obj:FindFirstAncestorOfClass("Model") and obj:FindFirstAncestorOfClass("Model"):FindFirstChildOfClass("ProximityPrompt"))
     if prompt then
@@ -511,50 +535,32 @@ local function tryCollect(obj)
         end)
     end
 
+    -- 2) ClickDetector
     local cd = obj:FindFirstChildOfClass("ClickDetector")
         or (obj:FindFirstAncestorOfClass("Model") and obj:FindFirstAncestorOfClass("Model"):FindFirstChildOfClass("ClickDetector"))
     if cd then
         pcall(function() fireclickdetector(cd) end)
     end
 
+    -- 3) Tool
     if obj:IsA("Tool") then
         pcall(function() obj.Parent = LocalPlayer.Character end)
     end
 
-    local container = obj:FindFirstAncestorOfClass("Model") or obj
-    for _, child in ipairs(container:GetDescendants()) do
-        if child:IsA("RemoteEvent") then
-            pcall(function() child:FireServer(obj) end)
-            pcall(function() child:FireServer(obj.Name) end)
-            pcall(function() child:FireServer() end)
-        elseif child:IsA("RemoteFunction") then
-            pcall(function() child:InvokeServer(obj) end)
-            pcall(function() child:InvokeServer(obj.Name) end)
-            pcall(function() child:InvokeServer() end)
-        end
-    end
-
-    for _, r in ipairs(ALL_REMOTES) do
-        local rn = r.Name:lower()
-        if rn:find("collect") or rn:find("pickup") or rn:find("grab")
-            or rn:find("claim") or rn:find("take") or rn:find("loot")
-            or rn:find("drop") or rn:find("reward") or rn:find("item") then
-            if r:IsA("RemoteEvent") then
-                pcall(function() r:FireServer(obj) end)
-                pcall(function() r:FireServer(obj.Name) end)
-                pcall(function() r:FireServer(obj:GetFullName()) end)
-                pcall(function() r:FireServer() end)
-            elseif r:IsA("RemoteFunction") then
-                pcall(function() r:InvokeServer(obj) end)
-                pcall(function() r:InvokeServer(obj.Name) end)
-                pcall(function() r:InvokeServer(obj:GetFullName()) end)
-                pcall(function() r:InvokeServer() end)
-            end
+    -- 4) Только безопасные глобальные ремоуты (collect/pickup/grab/...)
+    --    НЕ вызываем drop/take/claim/discard/throw
+    for _, r in ipairs(COLLECT_REMOTES) do
+        if r:IsA("RemoteEvent") then
+            pcall(function() r:FireServer(obj) end)
+            pcall(function() r:FireServer(obj.Name) end)
+        elseif r:IsA("RemoteFunction") then
+            pcall(function() r:InvokeServer(obj) end)
+            pcall(function() r:InvokeServer(obj.Name) end)
         end
     end
 end
 
--- Auto Collect Loot: удалённый сбор, без телепорта
+-- Auto Collect Loot: удалённый сбор, без телепорта, без drop/take
 task.spawn(function()
     while RUNNING and ScreenGui and ScreenGui.Parent do
         if CONFIG.autoCollectLoot then
@@ -576,7 +582,7 @@ task.spawn(function()
                 end
             end
         end
-        task.wait(0.2)
+        task.wait(0.3)
     end
 end)
 
@@ -751,4 +757,4 @@ task.spawn(function()
     end
 end)
 
-print("[SWILL] v10 loaded. Remotes:", #ALL_REMOTES)
+print("[SWILL] v11 loaded. Collect remotes:", #COLLECT_REMOTES)
