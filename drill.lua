@@ -1,4 +1,4 @@
--- SWILL // Drill to Earth Core - v15 (drawn icons, loot filter, mine TP)
+-- SWILL // Drill to Earth Core - v16 (no chest TP, drawn icons, loot filter, mines)
 
 local Players = game:GetService("Players")
 local VirtualUser = game:GetService("VirtualUser")
@@ -70,7 +70,6 @@ local COL = {
     grayBtn = Color3.fromRGB(70, 73, 86),
 }
 
--- Точки
 local SAVED_POINTS = {}
 local POINTS_FILE = "swill_points.txt"
 local function savePointsToFile()
@@ -139,7 +138,7 @@ Title.TextSize = 15
 Title.TextXAlignment = Enum.TextXAlignment.Left
 Title.Parent = Header
 
--- Рисованная кнопка сворачивания (стрелка вниз из линий)
+-- Рисованная кнопка сворачивания
 local MinBtn = Instance.new("TextButton")
 MinBtn.Size = UDim2.new(0, 32, 0, 32)
 MinBtn.Position = UDim2.new(1, -80, 0, 11)
@@ -149,7 +148,6 @@ MinBtn.Text = ""
 MinBtn.AutoButtonColor = false
 MinBtn.Parent = Header
 local MinC = Instance.new("UICorner") MinC.CornerRadius = UDim.new(1, 0) MinC.Parent = MinBtn
--- две полосы под углом = стрелка вниз
 local minL = Instance.new("Frame")
 minL.Size = UDim2.new(0, 10, 0, 2)
 minL.Position = UDim2.new(0.5, -8, 0.5, -1)
@@ -165,7 +163,7 @@ minR.BorderSizePixel = 0
 minR.Rotation = -45
 minR.Parent = MinBtn
 
--- Рисованная кнопка закрытия (крестик из двух полос)
+-- Рисованная кнопка закрытия
 local CloseBtn = Instance.new("TextButton")
 CloseBtn.Size = UDim2.new(0, 32, 0, 32)
 CloseBtn.Position = UDim2.new(1, -44, 0, 11)
@@ -645,11 +643,8 @@ local function tpToNearestMine()
             end
         end
     end
-    if best then
-        hrp.CFrame = CFrame.new(best.Position + Vector3.new(0, 5, 0))
-    else
-        warn("[SWILL] Шахта/подземелье не найдено")
-    end
+    if best then hrp.CFrame = CFrame.new(best.Position + Vector3.new(0, 5, 0))
+    else warn("[SWILL] Шахта/подземелье не найдено") end
 end
 
 UIS.InputBegan:Connect(function(input, processed)
@@ -727,7 +722,7 @@ end)
 
 selectTab("Копание")
 
--- Плавающая кнопка (рисованная: 3 полосы)
+-- Плавающая кнопка (3 полосы)
 local FloatBtn = Instance.new("TextButton")
 FloatBtn.Size = UDim2.new(0, 58, 0, 58)
 FloatBtn.Position = UDim2.new(0.5, -29, 0.5, -29)
@@ -790,13 +785,26 @@ local function isDrillOrMachine(name)
         or n:find("pipe") or n:find("engine") or n:find("gear")
 end
 
+-- Лут, который валяется (без сундуков/ящиков)
 local function isLootName(name)
     local n = tostring(name):lower()
+    if n:find("chest") or n:find("crate") or n:find("box")
+        or n:find("safe") or n:find("container") or n:find("case") then
+        return false
+    end
     return n:find("loot") or n:find("pickup")
         or n:find("coin") or n:find("gem") or n:find("cash")
         or n:find("money") or n:find("diamond") or n:find("gold")
         or n:find("silver") or n:find("reward")
-        or n:find("resource") or n:find("bag") or n:find("chest")
+        or n:find("resource") or n:find("bag")
+end
+
+local function isChestLike(obj)
+    local n = obj.Name:lower()
+    local pn = (obj.Parent and obj.Parent.Name or ""):lower()
+    return n:find("chest") or n:find("crate") or n:find("box")
+        or n:find("safe") or n:find("container") or n:find("case")
+        or pn:find("chest") or pn:find("crate") or pn:find("box")
 end
 
 local function getLootValue(obj)
@@ -891,14 +899,12 @@ local function tryPickup(obj)
         or (obj:FindFirstAncestorOfClass("Model") and obj:FindFirstAncestorOfClass("Model"):FindFirstChildOfClass("ClickDetector"))
     if cd then pcall(function() fireclickdetector(cd) end) end
 
-    -- В сумку (Backpack/Character/Tool)
     if obj:IsA("Tool") then
         local bp = LocalPlayer:FindFirstChild("Backpack")
         if bp then pcall(function() obj.Parent = bp end)
         elseif LocalPlayer.Character then pcall(function() obj.Parent = LocalPlayer.Character end) end
     end
 
-    -- Ремоуты сбора (только безопасные)
     for _, r in ipairs(COLLECT_REMOTES) do
         if r:IsA("RemoteEvent") then
             pcall(function() r:FireServer(obj) end)
@@ -912,6 +918,7 @@ end
 
 local function collectLoot(obj)
     if isBlacklisted(obj) then return end
+    if isChestLike(obj) then blacklist(obj) return end
     if isMetalPart(obj) or isPartOfMachine(obj) then blacklist(obj) return end
     if getLootValue(obj) < CONFIG.minLootValue then blacklist(obj) return end
     if isSlotBusy(obj) then blacklist(obj) return end
@@ -935,7 +942,10 @@ task.spawn(function()
                 local rootPos = hrp.Position
                 for _, obj in ipairs(workspace:GetDescendants()) do
                     if obj:IsA("BasePart") then
-                        if isLootName(obj.Name) and not isDrillOrMachine(obj.Name) and not isBlacklisted(obj) then
+                        if not isChestLike(obj)
+                            and isLootName(obj.Name)
+                            and not isDrillOrMachine(obj.Name)
+                            and not isBlacklisted(obj) then
                             local dist = (obj.Position - rootPos).Magnitude
                             if dist <= CONFIG.collectRadius then
                                 collectLoot(obj)
@@ -1128,4 +1138,4 @@ task.spawn(function()
     end
 end)
 
-print("[SWILL] v15 loaded. Points:", #SAVED_POINTS)
+print("[SWILL] v16 loaded. Points:", #SAVED_POINTS)
