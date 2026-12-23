@@ -1,4 +1,4 @@
--- SWILL // Drill to Earth Core - v11 (safe remote collect, no drop/take)
+-- SWILL // Drill to Earth Core - v12 (save/teleport points)
 
 local Players = game:GetService("Players")
 local VirtualUser = game:GetService("VirtualUser")
@@ -64,6 +64,39 @@ local CONFIG = {
     flySpeed = 50,
     noclip = false,
 }
+
+-- Сохранённые точки
+local SAVED_POINTS = {}
+local POINTS_FILE = "swill_points.txt"
+
+local function savePointsToFile()
+    local lines = {}
+    for i, p in ipairs(SAVED_POINTS) do
+        table.insert(lines, string.format("%d|%s|%.2f|%.2f|%.2f", i, p.name, p.pos.X, p.pos.Y, p.pos.Z))
+    end
+    pcall(function()
+        writefile(POINTS_FILE, table.concat(lines, "\n"))
+    end)
+end
+
+local function loadPointsFromFile()
+    pcall(function()
+        if isfile and isfile(POINTS_FILE) then
+            local content = readfile(POINTS_FILE)
+            for line in content:gmatch("[^\n]+") do
+                local idx, name, x, y, z = line:match("(%d+)|([^|]+)|([%-%d%.]+)|([%-%d%.]+)|([%-%d%.]+)")
+                if name and x and y and z then
+                    table.insert(SAVED_POINTS, {
+                        name = name,
+                        pos = Vector3.new(tonumber(x), tonumber(y), tonumber(z)),
+                    })
+                end
+            end
+        end
+    end)
+end
+
+loadPointsFromFile()
 
 local ScreenGui
 local ok, err = pcall(function()
@@ -315,10 +348,10 @@ local function slider(parent, text, key, min, max, default, suffix)
     end)
 end
 
-local function button(parent, text, callback)
+local function button(parent, text, callback, color)
     local btn = Instance.new("TextButton")
     btn.Size = UDim2.new(1, 0, 0, 38)
-    btn.BackgroundColor3 = Color3.fromRGB(40, 70, 120)
+    btn.BackgroundColor3 = color or Color3.fromRGB(40, 70, 120)
     btn.BorderSizePixel = 0
     btn.Text = text
     btn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -327,16 +360,19 @@ local function button(parent, text, callback)
     btn.Parent = parent
     local c = Instance.new("UICorner") c.CornerRadius = UDim.new(0, 9) c.Parent = btn
     btn.MouseButton1Click:Connect(callback)
+    return btn
 end
 
 local pDig = createPage("Копание")
 local pLoot = createPage("Лут")
 local pChar = createPage("Персонаж")
+local pPoints = createPage("Точки")
 local pMisc = createPage("Разное")
 
 createTabButton("Копание")
 createTabButton("Лут")
 createTabButton("Персонаж")
+createTabButton("Точки")
 createTabButton("Разное")
 
 toggle(pDig, "Auto Click (копать)", "autoClick", false)
@@ -358,6 +394,151 @@ toggle(pChar, "Fly", "flyEnabled", false)
 slider(pChar, "Fly Speed", "flySpeed", 10, 300, 50, "")
 toggle(pChar, "Noclip", "noclip", false)
 
+-- ===== ТОЧКИ =====
+local pointsContainer = Instance.new("Frame")
+pointsContainer.Size = UDim2.new(1, 0, 0, 0)
+pointsContainer.BackgroundTransparency = 1
+pointsContainer.AutomaticSize = Enum.AutomaticSize.Y
+pointsContainer.Parent = pPoints
+local pointsLayout = Instance.new("UIListLayout")
+pointsLayout.Padding = UDim.new(0, 6)
+pointsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+pointsLayout.Parent = pointsContainer
+
+local function refreshPointsList()
+    for _, c in ipairs(pointsContainer:GetChildren()) do
+        if c:IsA("TextButton") or c:IsA("Frame") then
+            c:Destroy()
+        end
+    end
+    if #SAVED_POINTS == 0 then
+        local empty = Instance.new("TextLabel")
+        empty.Size = UDim2.new(1, 0, 0, 30)
+        empty.BackgroundTransparency = 1
+        empty.Text = "Нет сохранённых точек"
+        empty.TextColor3 = Color3.fromRGB(130, 130, 150)
+        empty.Font = Enum.Font.Gotham
+        empty.TextSize = 12
+        empty.Parent = pointsContainer
+        return
+    end
+    for i, p in ipairs(SAVED_POINTS) do
+        local row = Instance.new("Frame")
+        row.Size = UDim2.new(1, 0, 0, 38)
+        row.BackgroundColor3 = Color3.fromRGB(25, 25, 36)
+        row.BorderSizePixel = 0
+        row.Parent = pointsContainer
+        local rc = Instance.new("UICorner") rc.CornerRadius = UDim.new(0, 8) rc.Parent = row
+
+        local nameLbl = Instance.new("TextLabel")
+        nameLbl.Size = UDim2.new(1, -110, 1, 0)
+        nameLbl.Position = UDim2.new(0, 12, 0, 0)
+        nameLbl.BackgroundTransparency = 1
+        nameLbl.Text = p.name
+        nameLbl.TextColor3 = Color3.fromRGB(220, 220, 240)
+        nameLbl.Font = Enum.Font.Gotham
+        nameLbl.TextSize = 12
+        nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+        nameLbl.Parent = row
+
+        local tpBtn = Instance.new("TextButton")
+        tpBtn.Size = UDim2.new(0, 40, 0, 26)
+        tpBtn.Position = UDim2.new(1, -92, 0.5, -13)
+        tpBtn.BackgroundColor3 = Color3.fromRGB(40, 90, 60)
+        tpBtn.BorderSizePixel = 0
+        tpBtn.Text = "TP"
+        tpBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        tpBtn.Font = Enum.Font.GothamBold
+        tpBtn.TextSize = 11
+        tpBtn.Parent = row
+        local tpc = Instance.new("UICorner") tpc.CornerRadius = UDim.new(0, 6) tpc.Parent = tpBtn
+        tpBtn.MouseButton1Click:Connect(function()
+            local char = LocalPlayer.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                hrp.CFrame = CFrame.new(p.pos)
+            end
+        end)
+
+        local delBtn = Instance.new("TextButton")
+        delBtn.Size = UDim2.new(0, 40, 0, 26)
+        delBtn.Position = UDim2.new(1, -46, 0.5, -13)
+        delBtn.BackgroundColor3 = Color3.fromRGB(90, 40, 40)
+        delBtn.BorderSizePixel = 0
+        delBtn.Text = "X"
+        delBtn.TextColor3 = Color3.fromRGB(255, 200, 200)
+        delBtn.Font = Enum.Font.GothamBold
+        delBtn.TextSize = 11
+        delBtn.Parent = row
+        local delc = Instance.new("UICorner") delc.CornerRadius = UDim.new(0, 6) delc.Parent = delBtn
+        delBtn.MouseButton1Click:Connect(function()
+            table.remove(SAVED_POINTS, i)
+            savePointsToFile()
+            refreshPointsList()
+        end)
+    end
+end
+
+local saveRow = Instance.new("Frame")
+saveRow.Size = UDim2.new(1, 0, 0, 40)
+saveRow.BackgroundColor3 = Color3.fromRGB(25, 25, 36)
+saveRow.BorderSizePixel = 0
+saveRow.Parent = pPoints
+local src = Instance.new("UICorner") src.CornerRadius = UDim.new(0, 9) src.Parent = saveRow
+
+local nameBox = Instance.new("TextBox")
+nameBox.Size = UDim2.new(1, -90, 1, -8)
+nameBox.Position = UDim2.new(0, 10, 0, 4)
+nameBox.BackgroundColor3 = Color3.fromRGB(35, 35, 50)
+nameBox.BorderSizePixel = 0
+nameBox.Text = "Точка"
+nameBox.TextColor3 = Color3.fromRGB(220, 220, 240)
+nameBox.Font = Enum.Font.Gotham
+nameBox.TextSize = 12
+nameBox.PlaceholderText = "Название точки"
+nameBox.Parent = saveRow
+local nbc = Instance.new("UICorner") nbc.CornerRadius = UDim.new(0, 6) nbc.Parent = nameBox
+
+local saveBtn = Instance.new("TextButton")
+saveBtn.Size = UDim2.new(0, 70, 0, 32)
+saveBtn.Position = UDim2.new(1, -76, 0.5, -16)
+saveBtn.BackgroundColor3 = Color3.fromRGB(40, 90, 60)
+saveBtn.BorderSizePixel = 0
+saveBtn.Text = "СОХР."
+saveBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+saveBtn.Font = Enum.Font.GothamBold
+saveBtn.TextSize = 11
+saveBtn.Parent = saveRow
+local sbc = Instance.new("UICorner") sbc.CornerRadius = UDim.new(0, 6) sbc.Parent = saveBtn
+
+saveBtn.MouseButton1Click:Connect(function()
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    local nm = nameBox.Text
+    if not nm or nm == "" then nm = "Точка " .. (#SAVED_POINTS + 1) end
+    table.insert(SAVED_POINTS, { name = nm, pos = hrp.Position })
+    savePointsToFile()
+    refreshPointsList()
+end)
+
+local hint = Instance.new("TextLabel")
+hint.Size = UDim2.new(1, 0, 0, 22)
+hint.BackgroundTransparency = 1
+hint.Text = "Введи название, нажми СОХР. — точка запишется на текущей позиции"
+hint.TextColor3 = Color3.fromRGB(120, 120, 140)
+hint.Font = Enum.Font.Gotham
+hint.TextSize = 10
+hint.TextWrapped = true
+hint.Parent = pPoints
+
+refreshPointsList()
+-- Переставляем порядок: сохранение сверху, список ниже
+saveRow.LayoutOrder = 0
+hint.LayoutOrder = 1
+pointsContainer.LayoutOrder = 2
+
+-- ===== РАЗНОЕ =====
 button(pMisc, "TP к буру", function()
     local char = LocalPlayer.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -474,7 +655,6 @@ local function isLootName(name)
         or n:find("resource") or n:find("bag") or n:find("chest")
 end
 
--- Только ремоуты, которые ТОЧНО собирают, а не выбрасывают
 local function isCollectRemoteName(name)
     local n = name:lower()
     if n:find("drop") or n:find("take") or n:find("claim") or n:find("discard") or n:find("throw") then
@@ -511,7 +691,6 @@ for _, r in ipairs(ALL_REMOTES) do
     print("  -", r:GetFullName(), r.ClassName)
 end
 
--- Собираем ТОЛЬКО безопасные ремоуты (не drop/take/claim)
 local COLLECT_REMOTES = {}
 for _, r in ipairs(ALL_REMOTES) do
     if isCollectRemoteName(r.Name) then
@@ -524,7 +703,6 @@ for _, r in ipairs(COLLECT_REMOTES) do
 end
 
 local function tryCollect(obj)
-    -- 1) ProximityPrompt
     local prompt = obj:FindFirstChildOfClass("ProximityPrompt")
         or (obj:FindFirstAncestorOfClass("Model") and obj:FindFirstAncestorOfClass("Model"):FindFirstChildOfClass("ProximityPrompt"))
     if prompt then
@@ -535,20 +713,16 @@ local function tryCollect(obj)
         end)
     end
 
-    -- 2) ClickDetector
     local cd = obj:FindFirstChildOfClass("ClickDetector")
         or (obj:FindFirstAncestorOfClass("Model") and obj:FindFirstAncestorOfClass("Model"):FindFirstChildOfClass("ClickDetector"))
     if cd then
         pcall(function() fireclickdetector(cd) end)
     end
 
-    -- 3) Tool
     if obj:IsA("Tool") then
         pcall(function() obj.Parent = LocalPlayer.Character end)
     end
 
-    -- 4) Только безопасные глобальные ремоуты (collect/pickup/grab/...)
-    --    НЕ вызываем drop/take/claim/discard/throw
     for _, r in ipairs(COLLECT_REMOTES) do
         if r:IsA("RemoteEvent") then
             pcall(function() r:FireServer(obj) end)
@@ -560,7 +734,6 @@ local function tryCollect(obj)
     end
 end
 
--- Auto Collect Loot: удалённый сбор, без телепорта, без drop/take
 task.spawn(function()
     while RUNNING and ScreenGui and ScreenGui.Parent do
         if CONFIG.autoCollectLoot then
@@ -757,4 +930,4 @@ task.spawn(function()
     end
 end)
 
-print("[SWILL] v11 loaded. Collect remotes:", #COLLECT_REMOTES)
+print("[SWILL] v12 loaded. Points:", #SAVED_POINTS)
