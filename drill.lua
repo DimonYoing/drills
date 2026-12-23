@@ -1,9 +1,10 @@
--- SWILL // Drill to Earth Core - v13 (neon UI, smart loot TP, clean ESP)
+-- SWILL // Drill to Earth Core - v14 (points back, gray UI, header drag, hotkeys, anim)
 
 local Players = game:GetService("Players")
 local VirtualUser = game:GetService("VirtualUser")
 local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 if _G.SWILL_RUNNING then
     pcall(function() _G.SWILL_RUNNING = false end)
@@ -65,20 +66,61 @@ local CONFIG = {
     noclip = false,
 }
 
--- Палитра (неон)
-local COL = {
-    bg         = Color3.fromRGB(18, 20, 34),
-    bg2        = Color3.fromRGB(26, 28, 48),
-    header     = Color3.fromRGB(30, 34, 62),
-    card       = Color3.fromRGB(28, 30, 52),
-    cardHover  = Color3.fromRGB(38, 42, 72),
-    accent     = Color3.fromRGB(120, 90, 255),
-    accent2    = Color3.fromRGB(80, 200, 255),
-    text       = Color3.fromRGB(235, 238, 255),
-    textDim    = Color3.fromRGB(150, 160, 200),
-    green      = Color3.fromRGB(70, 200, 140),
-    red        = Color3.fromRGB(230, 90, 120),
+-- Горячие клавиши
+local HOTKEYS = {
+    tpDrill = Enum.KeyCode.F1,
+    tpUp = Enum.KeyCode.F2,
+    respawn = Enum.KeyCode.F3,
+    toggleCollect = Enum.KeyCode.F4,
+    toggleMenu = Enum.KeyCode.F5,
 }
+local hotkeyCapture = nil
+
+-- Палитра (серый + акценты)
+local COL = {
+    bg         = Color3.fromRGB(36, 38, 46),
+    bg2        = Color3.fromRGB(48, 50, 60),
+    header     = Color3.fromRGB(58, 60, 72),
+    card       = Color3.fromRGB(48, 50, 60),
+    cardHover  = Color3.fromRGB(62, 65, 78),
+    accent     = Color3.fromRGB(140, 120, 255),
+    accent2    = Color3.fromRGB(90, 200, 255),
+    text       = Color3.fromRGB(240, 242, 250),
+    textDim    = Color3.fromRGB(170, 175, 190),
+    green      = Color3.fromRGB(80, 200, 150),
+    red        = Color3.fromRGB(230, 100, 120),
+    grayBtn    = Color3.fromRGB(70, 73, 86),
+}
+
+-- Точки
+local SAVED_POINTS = {}
+local POINTS_FILE = "swill_points.txt"
+
+local function savePointsToFile()
+    local lines = {}
+    for i, p in ipairs(SAVED_POINTS) do
+        table.insert(lines, string.format("%d|%s|%.2f|%.2f|%.2f", i, p.name, p.pos.X, p.pos.Y, p.pos.Z))
+    end
+    pcall(function() writefile(POINTS_FILE, table.concat(lines, "\n")) end)
+end
+
+local function loadPointsFromFile()
+    pcall(function()
+        if isfile and isfile(POINTS_FILE) then
+            local content = readfile(POINTS_FILE)
+            for line in content:gmatch("[^\n]+") do
+                local idx, name, x, y, z = line:match("(%d+)|([^|]+)|([%-%d%.]+)|([%-%d%.]+)|([%-%d%.]+)")
+                if name and x and y and z then
+                    table.insert(SAVED_POINTS, {
+                        name = name,
+                        pos = Vector3.new(tonumber(x), tonumber(y), tonumber(z)),
+                    })
+                end
+            end
+        end
+    end)
+end
+loadPointsFromFile()
 
 local ScreenGui
 local ok, err = pcall(function()
@@ -93,19 +135,16 @@ if not ok or not ScreenGui then
     return
 end
 
--- Главное окно
+-- Главное окно (НЕ Draggable — таскаем за шапку)
 local Main = Instance.new("Frame")
-Main.Size = UDim2.new(0, 480, 0, 540)
-Main.Position = UDim2.new(0.5, -240, 0.5, -270)
+Main.Size = UDim2.new(0, 500, 0, 560)
+Main.Position = UDim2.new(0.5, -250, 0.5, -280)
 Main.BackgroundColor3 = COL.bg
 Main.BorderSizePixel = 0
 Main.Active = true
-Main.Draggable = true
 Main.Parent = ScreenGui
 local MC = Instance.new("UICorner") MC.CornerRadius = UDim.new(0, 18) MC.Parent = Main
-local MS = Instance.new("UIStroke") MS.Color = COL.accent MS.Thickness = 1.2 MS.Transparency = 0.4 MS.Parent = Main
-
--- Градиент фона
+local MS = Instance.new("UIStroke") MS.Color = COL.accent MS.Thickness = 1.2 MS.Transparency = 0.5 MS.Parent = Main
 local BGrad = Instance.new("UIGradient")
 BGrad.Color = ColorSequence.new({
     ColorSequenceKeypoint.new(0, COL.bg2),
@@ -114,11 +153,12 @@ BGrad.Color = ColorSequence.new({
 BGrad.Rotation = 135
 BGrad.Parent = Main
 
--- Шапка
+-- Шапка (за неё таскаем)
 local Header = Instance.new("Frame")
-Header.Size = UDim2.new(1, 0, 0, 52)
+Header.Size = UDim2.new(1, 0, 0, 54)
 Header.BackgroundColor3 = COL.header
 Header.BorderSizePixel = 0
+Header.Active = true
 Header.Parent = Main
 local HC = Instance.new("UICorner") HC.CornerRadius = UDim.new(0, 18) HC.Parent = Header
 local HGrad = Instance.new("UIGradient")
@@ -130,7 +170,7 @@ HGrad.Rotation = 0
 HGrad.Parent = Header
 
 local Title = Instance.new("TextLabel")
-Title.Size = UDim2.new(1, -120, 1, 0)
+Title.Size = UDim2.new(1, -130, 1, 0)
 Title.Position = UDim2.new(0, 20, 0, 0)
 Title.BackgroundTransparency = 1
 Title.Text = "SWILL // Drill to Earth Core"
@@ -140,38 +180,68 @@ Title.TextSize = 15
 Title.TextXAlignment = Enum.TextXAlignment.Left
 Title.Parent = Header
 
--- Кнопка сворачивания (иконка «—» в круге)
+-- Своя кнопка сворачивания (рисованная стрелка)
 local MinBtn = Instance.new("TextButton")
 MinBtn.Size = UDim2.new(0, 32, 0, 32)
-MinBtn.Position = UDim2.new(1, -76, 0, 10)
-MinBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-MinBtn.BackgroundTransparency = 0.85
+MinBtn.Position = UDim2.new(1, -80, 0, 11)
+MinBtn.BackgroundColor3 = COL.grayBtn
 MinBtn.BorderSizePixel = 0
-MinBtn.Text = "▾"
-MinBtn.TextColor3 = COL.text
-MinBtn.Font = Enum.Font.GothamBold
-MinBtn.TextSize = 18
+MinBtn.Text = ""
+MinBtn.AutoButtonColor = false
 MinBtn.Parent = Header
 local MinC = Instance.new("UICorner") MinC.CornerRadius = UDim.new(1, 0) MinC.Parent = MinBtn
+local minArrow = Instance.new("TextLabel")
+minArrow.Size = UDim2.new(1, 0, 1, 0)
+minArrow.BackgroundTransparency = 1
+minArrow.Text = "▼"
+minArrow.TextColor3 = COL.text
+minArrow.Font = Enum.Font.GothamBold
+minArrow.TextSize = 12
+minArrow.Parent = MinBtn
 
--- Кнопка закрытия
+-- Своя кнопка закрытия (рисованный крестик)
 local CloseBtn = Instance.new("TextButton")
 CloseBtn.Size = UDim2.new(0, 32, 0, 32)
-CloseBtn.Position = UDim2.new(1, -40, 0, 10)
-CloseBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-CloseBtn.BackgroundTransparency = 0.85
+CloseBtn.Position = UDim2.new(1, -44, 0, 11)
+CloseBtn.BackgroundColor3 = COL.red
+CloseBtn.BackgroundTransparency = 0.15
 CloseBtn.BorderSizePixel = 0
-CloseBtn.Text = "✕"
-CloseBtn.TextColor3 = COL.red
-CloseBtn.Font = Enum.Font.GothamBold
-CloseBtn.TextSize = 14
+CloseBtn.Text = ""
+CloseBtn.AutoButtonColor = false
 CloseBtn.Parent = Header
 local CloseC = Instance.new("UICorner") CloseC.CornerRadius = UDim.new(1, 0) CloseC.Parent = CloseBtn
+local closeX = Instance.new("TextLabel")
+closeX.Size = UDim2.new(1, 0, 1, 0)
+closeX.BackgroundTransparency = 1
+closeX.Text = "✕"
+closeX.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeX.Font = Enum.Font.GothamBold
+closeX.TextSize = 14
+closeX.Parent = CloseBtn
+
+-- Таскание ТОЛЬКО за шапку
+local draggingHeader, dragStart, startPos
+Header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        draggingHeader = true
+        dragStart = input.Position
+        startPos = Main.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then draggingHeader = false end
+        end)
+    end
+end)
+UIS.InputChanged:Connect(function(input)
+    if draggingHeader and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        Main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
 
 -- Сайдбар
 local Sidebar = Instance.new("Frame")
-Sidebar.Size = UDim2.new(0, 126, 1, -68)
-Sidebar.Position = UDim2.new(0, 14, 0, 60)
+Sidebar.Size = UDim2.new(0, 130, 1, -70)
+Sidebar.Position = UDim2.new(0, 14, 0, 62)
 Sidebar.BackgroundTransparency = 1
 Sidebar.Parent = Main
 local SideList = Instance.new("UIListLayout")
@@ -180,8 +250,8 @@ SideList.Parent = Sidebar
 
 -- Контент
 local Content = Instance.new("Frame")
-Content.Size = UDim2.new(1, -168, 1, -68)
-Content.Position = UDim2.new(0, 154, 0, 60)
+Content.Size = UDim2.new(1, -172, 1, -70)
+Content.Position = UDim2.new(0, 158, 0, 62)
 Content.BackgroundTransparency = 1
 Content.Parent = Main
 
@@ -212,7 +282,7 @@ local function selectTab(name)
         if b:IsA("TextButton") then
             local active = (b.Text == name)
             b.BackgroundColor3 = active and COL.accent or COL.card
-            b.BackgroundTransparency = active and 0 or 0.4
+            b.BackgroundTransparency = active and 0 or 0.3
             b.TextColor3 = active and COL.text or COL.textDim
         end
     end
@@ -222,7 +292,7 @@ local function createTabButton(name)
     local btn = Instance.new("TextButton")
     btn.Size = UDim2.new(1, 0, 0, 38)
     btn.BackgroundColor3 = COL.card
-    btn.BackgroundTransparency = 0.4
+    btn.BackgroundTransparency = 0.3
     btn.BorderSizePixel = 0
     btn.Text = name
     btn.TextColor3 = COL.textDim
@@ -235,11 +305,11 @@ local function createTabButton(name)
     return btn
 end
 
--- Переключатель
+-- Переключатель с анимацией
 local function toggle(parent, text, key, default)
     CONFIG[key] = default or false
     local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, 0, 0, 42)
+    btn.Size = UDim2.new(1, 0, 0, 44)
     btn.BackgroundColor3 = COL.card
     btn.BorderSizePixel = 0
     btn.Text = ""
@@ -262,7 +332,7 @@ local function toggle(parent, text, key, default)
     local sw = Instance.new("Frame")
     sw.Size = UDim2.new(0, 44, 0, 22)
     sw.Position = UDim2.new(1, -56, 0.5, -11)
-    sw.BackgroundColor3 = Color3.fromRGB(50, 54, 84)
+    sw.BackgroundColor3 = Color3.fromRGB(65, 68, 82)
     sw.BorderSizePixel = 0
     sw.Parent = btn
     local swc = Instance.new("UICorner") swc.CornerRadius = UDim.new(1, 0) swc.Parent = sw
@@ -275,19 +345,23 @@ local function toggle(parent, text, key, default)
     dot.Parent = sw
     local dotc = Instance.new("UICorner") dotc.CornerRadius = UDim.new(1, 0) dotc.Parent = dot
 
-    local function refresh()
-        if CONFIG[key] then
-            sw.BackgroundColor3 = COL.accent
-            dot.Position = UDim2.new(1, -19, 0.5, -8)
-            dot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    local function refresh(animated)
+        local on = CONFIG[key]
+        local targetPos = on and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)
+        local targetCol = on and COL.accent or Color3.fromRGB(65, 68, 82)
+        if animated then
+            TweenService:Create(dot, TweenInfo.new(0.18, Enum.EasingStyle.Quad), {Position = targetPos}):Play()
+            TweenService:Create(sw, TweenInfo.new(0.18), {BackgroundColor3 = targetCol}):Play()
         else
-            sw.BackgroundColor3 = Color3.fromRGB(50, 54, 84)
-            dot.Position = UDim2.new(0, 3, 0.5, -8)
-            dot.BackgroundColor3 = COL.text
+            dot.Position = targetPos
+            sw.BackgroundColor3 = targetCol
         end
     end
-    refresh()
-    btn.MouseButton1Click:Connect(function() CONFIG[key] = not CONFIG[key] refresh() end)
+    refresh(false)
+    btn.MouseButton1Click:Connect(function()
+        CONFIG[key] = not CONFIG[key]
+        refresh(true)
+    end)
 end
 
 -- Ползунок
@@ -315,7 +389,7 @@ local function slider(parent, text, key, min, max, default, suffix)
     local bar = Instance.new("Frame")
     bar.Size = UDim2.new(1, -28, 0, 6)
     bar.Position = UDim2.new(0, 14, 0, 40)
-    bar.BackgroundColor3 = Color3.fromRGB(50, 54, 84)
+    bar.BackgroundColor3 = Color3.fromRGB(65, 68, 82)
     bar.BorderSizePixel = 0
     bar.Parent = frame
     local bc = Instance.new("UICorner") bc.CornerRadius = UDim.new(1, 0) bc.Parent = bar
@@ -326,12 +400,6 @@ local function slider(parent, text, key, min, max, default, suffix)
     fill.BorderSizePixel = 0
     fill.Parent = bar
     local fillc = Instance.new("UICorner") fillc.CornerRadius = UDim.new(1, 0) fillc.Parent = fill
-    local fgrad = Instance.new("UIGradient")
-    fgrad.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, COL.accent),
-        ColorSequenceKeypoint.new(1, COL.accent2),
-    })
-    fgrad.Parent = fill
 
     local knob = Instance.new("Frame")
     knob.Size = UDim2.new(0, 14, 0, 14)
@@ -386,11 +454,15 @@ end
 local pDig = createPage("Копание")
 local pLoot = createPage("Лут")
 local pChar = createPage("Персонаж")
+local pPoints = createPage("Точки")
+local pKeys = createPage("Клавиши")
 local pMisc = createPage("Разное")
 
 createTabButton("Копание")
 createTabButton("Лут")
 createTabButton("Персонаж")
+createTabButton("Точки")
+createTabButton("Клавиши")
 createTabButton("Разное")
 
 toggle(pDig, "Auto Click (копать)", "autoClick", false)
@@ -412,6 +484,245 @@ toggle(pChar, "Fly", "flyEnabled", false)
 slider(pChar, "Fly Speed", "flySpeed", 10, 300, 50, "")
 toggle(pChar, "Noclip", "noclip", false)
 
+-- ===== ТОЧКИ =====
+local pointsContainer = Instance.new("Frame")
+pointsContainer.Size = UDim2.new(1, 0, 0, 0)
+pointsContainer.BackgroundTransparency = 1
+pointsContainer.AutomaticSize = Enum.AutomaticSize.Y
+pointsContainer.Parent = pPoints
+local pointsLayout = Instance.new("UIListLayout")
+pointsLayout.Padding = UDim.new(0, 6)
+pointsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+pointsLayout.Parent = pointsContainer
+
+local function refreshPointsList()
+    for _, c in ipairs(pointsContainer:GetChildren()) do
+        if c:IsA("TextButton") or c:IsA("Frame") then c:Destroy() end
+    end
+    if #SAVED_POINTS == 0 then
+        local empty = Instance.new("TextLabel")
+        empty.Size = UDim2.new(1, 0, 0, 30)
+        empty.BackgroundTransparency = 1
+        empty.Text = "Нет сохранённых точек"
+        empty.TextColor3 = COL.textDim
+        empty.Font = Enum.Font.Gotham
+        empty.TextSize = 12
+        empty.Parent = pointsContainer
+        return
+    end
+    for i, p in ipairs(SAVED_POINTS) do
+        local row = Instance.new("Frame")
+        row.Size = UDim2.new(1, 0, 0, 38)
+        row.BackgroundColor3 = COL.card
+        row.BorderSizePixel = 0
+        row.Parent = pointsContainer
+        local rc = Instance.new("UICorner") rc.CornerRadius = UDim.new(0, 10) rc.Parent = row
+
+        local nameLbl = Instance.new("TextLabel")
+        nameLbl.Size = UDim2.new(1, -100, 1, 0)
+        nameLbl.Position = UDim2.new(0, 12, 0, 0)
+        nameLbl.BackgroundTransparency = 1
+        nameLbl.Text = p.name
+        nameLbl.TextColor3 = COL.text
+        nameLbl.Font = Enum.Font.Gotham
+        nameLbl.TextSize = 12
+        nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+        nameLbl.Parent = row
+
+        local tpBtn = Instance.new("TextButton")
+        tpBtn.Size = UDim2.new(0, 40, 0, 26)
+        tpBtn.Position = UDim2.new(1, -88, 0.5, -13)
+        tpBtn.BackgroundColor3 = COL.green
+        tpBtn.BorderSizePixel = 0
+        tpBtn.Text = "TP"
+        tpBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        tpBtn.Font = Enum.Font.GothamBold
+        tpBtn.TextSize = 11
+        tpBtn.Parent = row
+        local tpc = Instance.new("UICorner") tpc.CornerRadius = UDim.new(0, 7) tpc.Parent = tpBtn
+        tpBtn.MouseButton1Click:Connect(function()
+            local char = LocalPlayer.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            if hrp then hrp.CFrame = CFrame.new(p.pos) end
+        end)
+
+        local delBtn = Instance.new("TextButton")
+        delBtn.Size = UDim2.new(0, 40, 0, 26)
+        delBtn.Position = UDim2.new(1, -44, 0.5, -13)
+        delBtn.BackgroundColor3 = COL.red
+        delBtn.BorderSizePixel = 0
+        delBtn.Text = "✕"
+        delBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        delBtn.Font = Enum.Font.GothamBold
+        delBtn.TextSize = 11
+        delBtn.Parent = row
+        local delc = Instance.new("UICorner") delc.CornerRadius = UDim.new(0, 7) delc.Parent = delBtn
+        delBtn.MouseButton1Click:Connect(function()
+            table.remove(SAVED_POINTS, i)
+            savePointsToFile()
+            refreshPointsList()
+        end)
+    end
+end
+
+local saveRow = Instance.new("Frame")
+saveRow.Size = UDim2.new(1, 0, 0, 40)
+saveRow.BackgroundColor3 = COL.card
+saveRow.BorderSizePixel = 0
+saveRow.Parent = pPoints
+local src = Instance.new("UICorner") src.CornerRadius = UDim.new(0, 10) src.Parent = saveRow
+
+local nameBox = Instance.new("TextBox")
+nameBox.Size = UDim2.new(1, -90, 1, -8)
+nameBox.Position = UDim2.new(0, 10, 0, 4)
+nameBox.BackgroundColor3 = Color3.fromRGB(60, 63, 76)
+nameBox.BorderSizePixel = 0
+nameBox.Text = "Точка"
+nameBox.TextColor3 = COL.text
+nameBox.Font = Enum.Font.Gotham
+nameBox.TextSize = 12
+nameBox.PlaceholderText = "Название точки"
+nameBox.Parent = saveRow
+local nbc = Instance.new("UICorner") nbc.CornerRadius = UDim.new(0, 7) nbc.Parent = nameBox
+
+local saveBtn = Instance.new("TextButton")
+saveBtn.Size = UDim2.new(0, 72, 0, 32)
+saveBtn.Position = UDim2.new(1, -78, 0.5, -16)
+saveBtn.BackgroundColor3 = COL.green
+saveBtn.BorderSizePixel = 0
+saveBtn.Text = "СОХР."
+saveBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+saveBtn.Font = Enum.Font.GothamBold
+saveBtn.TextSize = 11
+saveBtn.Parent = saveRow
+local sbc = Instance.new("UICorner") sbc.CornerRadius = UDim.new(0, 7) sbc.Parent = saveBtn
+
+saveBtn.MouseButton1Click:Connect(function()
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    local nm = nameBox.Text
+    if not nm or nm == "" then nm = "Точка " .. (#SAVED_POINTS + 1) end
+    table.insert(SAVED_POINTS, { name = nm, pos = hrp.Position })
+    savePointsToFile()
+    refreshPointsList()
+end)
+
+local hint = Instance.new("TextLabel")
+hint.Size = UDim2.new(1, 0, 0, 22)
+hint.BackgroundTransparency = 1
+hint.Text = "Введи название, нажми СОХР. — точка запишется на текущей позиции"
+hint.TextColor3 = COL.textDim
+hint.Font = Enum.Font.Gotham
+hint.TextSize = 10
+hint.TextWrapped = true
+hint.Parent = pPoints
+
+refreshPointsList()
+saveRow.LayoutOrder = 0
+hint.LayoutOrder = 1
+pointsContainer.LayoutOrder = 2
+
+-- ===== КЛАВИШИ =====
+local function keyName(k)
+    return k and k.Name or "—"
+end
+
+local function makeKeyRow(labelText, keyId)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, 0, 0, 44)
+    row.BackgroundColor3 = COL.card
+    row.BorderSizePixel = 0
+    row.Parent = pKeys
+    local rc = Instance.new("UICorner") rc.CornerRadius = UDim.new(0, 10) rc.Parent = row
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -130, 1, 0)
+    lbl.Position = UDim2.new(0, 12, 0, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = labelText
+    lbl.TextColor3 = COL.text
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 12
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = row
+
+    local keyBtn = Instance.new("TextButton")
+    keyBtn.Size = UDim2.new(0, 90, 0, 30)
+    keyBtn.Position = UDim2.new(1, -100, 0.5, -15)
+    keyBtn.BackgroundColor3 = COL.accent
+    keyBtn.BorderSizePixel = 0
+    keyBtn.Text = keyName(HOTKEYS[keyId])
+    keyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    keyBtn.Font = Enum.Font.GothamBold
+    keyBtn.TextSize = 11
+    keyBtn.Parent = row
+    local kbc = Instance.new("UICorner") kbc.CornerRadius = UDim.new(0, 7) kbc.Parent = keyBtn
+
+    keyBtn.MouseButton1Click:Connect(function()
+        keyBtn.Text = "Нажми..."
+        hotkeyCapture = keyId
+    end)
+end
+
+makeKeyRow("TP к буру", "tpDrill")
+makeKeyRow("TP вверх на 50", "tpUp")
+makeKeyRow("Респавн", "respawn")
+makeKeyRow("Вкл/выкл автосбор", "toggleCollect")
+makeKeyRow("Показать/скрыть меню", "toggleMenu")
+
+UIS.InputBegan:Connect(function(input, processed)
+    if processed then return end
+    if input.UserInputType == Enum.UserInputType.Keyboard then
+        if hotkeyCapture then
+            HOTKEYS[hotkeyCapture] = input.KeyCode
+            hotkeyCapture = nil
+            -- обновить отображение кнопок
+            for _, row in ipairs(pKeys:GetChildren()) do
+                if row:IsA("Frame") then
+                    local btn = row:FindFirstChildOfClass("TextButton")
+                    if btn then
+                        for id, k in pairs(HOTKEYS) do
+                            if k == input.KeyCode then btn.Text = input.KeyCode.Name end
+                        end
+                    end
+                end
+            end
+            return
+        end
+        if input.KeyCode == HOTKEYS.tpDrill then
+            local char = LocalPlayer.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                local best, bestDist = nil, math.huge
+                for _, obj in ipairs(workspace:GetDescendants()) do
+                    if obj:IsA("BasePart") and (obj.Name:lower():find("drill") or obj.Name:lower():find("bore") or obj.Name:lower():find("machine")) then
+                        local d = (obj.Position - hrp.Position).Magnitude
+                        if d < bestDist then bestDist = d best = obj end
+                    end
+                end
+                if best then hrp.CFrame = CFrame.new(best.Position + Vector3.new(0, 4, 0)) end
+            end
+        elseif input.KeyCode == HOTKEYS.tpUp then
+            local char = LocalPlayer.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            if hrp then hrp.CFrame = hrp.CFrame + Vector3.new(0, 50, 0) end
+        elseif input.KeyCode == HOTKEYS.respawn then
+            local char = LocalPlayer.Character
+            if char then
+                local hum = char:FindFirstChildOfClass("Humanoid")
+                if hum then hum.Health = 0 end
+            end
+        elseif input.KeyCode == HOTKEYS.toggleCollect then
+            CONFIG.autoCollectLoot = not CONFIG.autoCollectLoot
+        elseif input.KeyCode == HOTKEYS.toggleMenu then
+            Main.Visible = not Main.Visible
+            FloatBtn.Visible = not Main.Visible
+        end
+    end
+end)
+
+-- ===== РАЗНОЕ =====
 button(pMisc, "TP к буру", function()
     local char = LocalPlayer.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -440,16 +751,13 @@ end)
 
 selectTab("Копание")
 
--- Кнопка сворачивания (норм иконка)
+-- Плавающая кнопка (рисованная шестерёнка)
 local FloatBtn = Instance.new("TextButton")
 FloatBtn.Size = UDim2.new(0, 58, 0, 58)
 FloatBtn.Position = UDim2.new(0.5, -29, 0.5, -29)
 FloatBtn.BackgroundColor3 = COL.accent
 FloatBtn.BorderSizePixel = 0
-FloatBtn.Text = "⚙"
-FloatBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-FloatBtn.Font = Enum.Font.GothamBold
-FloatBtn.TextSize = 26
+FloatBtn.Text = ""
 FloatBtn.Visible = false
 FloatBtn.Active = true
 FloatBtn.Parent = ScreenGui
@@ -461,6 +769,14 @@ FBG.Color = ColorSequence.new({
     ColorSequenceKeypoint.new(1, COL.accent2),
 })
 FBG.Parent = FloatBtn
+local fbIcon = Instance.new("TextLabel")
+fbIcon.Size = UDim2.new(1, 0, 1, 0)
+fbIcon.BackgroundTransparency = 1
+fbIcon.Text = "☰"
+fbIcon.TextColor3 = Color3.fromRGB(255, 255, 255)
+fbIcon.Font = Enum.Font.GothamBold
+fbIcon.TextSize = 22
+fbIcon.Parent = FloatBtn
 
 local function makeDraggable(frame, handle)
     local dragging, dragStart, startPos
@@ -569,13 +885,10 @@ end
 local ALL_REMOTES = getAllRemotes()
 local COLLECT_REMOTES = {}
 for _, r in ipairs(ALL_REMOTES) do
-    if isCollectRemoteName(r.Name) then
-        table.insert(COLLECT_REMOTES, r)
-    end
+    if isCollectRemoteName(r.Name) then table.insert(COLLECT_REMOTES, r) end
 end
 print("[SWILL] Remotes:", #ALL_REMOTES, "Collect:", #COLLECT_REMOTES)
 
--- Чёрный список лута (если не взялся — не тепаем 5 сек)
 local lootBlacklist = {}
 local function isBlacklisted(obj)
     local t = lootBlacklist[obj]
@@ -583,40 +896,26 @@ local function isBlacklisted(obj)
     if t then lootBlacklist[obj] = nil end
     return false
 end
-local function blacklist(obj)
-    lootBlacklist[obj] = os.clock()
-end
+local function blacklist(obj) lootBlacklist[obj] = os.clock() end
 
--- Проверка, занят ли слот (эвристика: есть ли рядом игрок)
 local function isSlotBusy(obj)
-    local char = LocalPlayer.Character
-    if not char then return false end
     for _, plr in ipairs(Players:GetPlayers()) do
         if plr ~= LocalPlayer and plr.Character then
             local hrp = plr.Character:FindFirstChild("HumanoidRootPart")
-            if hrp and (hrp.Position - obj.Position).Magnitude < 8 then
-                return true
-            end
+            if hrp and (hrp.Position - obj.Position).Magnitude < 8 then return true end
         end
     end
     return false
 end
 
--- Автосбор: ТП к луту + подбор, если не взял — в чёрный список
 local function collectLoot(obj)
     if isBlacklisted(obj) then return end
-    if isSlotBusy(obj) then
-        blacklist(obj)
-        return
-    end
+    if isSlotBusy(obj) then blacklist(obj) return end
     local char = LocalPlayer.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
     if not hrp then return end
-
-    -- ТП вплотную к луту
     hrp.CFrame = CFrame.new(obj.Position)
 
-    -- Триггеры подбора
     local prompt = obj:FindFirstChildOfClass("ProximityPrompt")
         or (obj:FindFirstAncestorOfClass("Model") and obj:FindFirstAncestorOfClass("Model"):FindFirstChildOfClass("ProximityPrompt"))
     if prompt then
@@ -626,16 +925,10 @@ local function collectLoot(obj)
             prompt:InputHoldEnd()
         end)
     end
-
     local cd = obj:FindFirstChildOfClass("ClickDetector")
         or (obj:FindFirstAncestorOfClass("Model") and obj:FindFirstAncestorOfClass("Model"):FindFirstChildOfClass("ClickDetector"))
-    if cd then
-        pcall(function() fireclickdetector(cd) end)
-    end
-
-    if obj:IsA("Tool") then
-        pcall(function() obj.Parent = LocalPlayer.Character end)
-    end
+    if cd then pcall(function() fireclickdetector(cd) end) end
+    if obj:IsA("Tool") then pcall(function() obj.Parent = LocalPlayer.Character end) end
 
     for _, r in ipairs(COLLECT_REMOTES) do
         if r:IsA("RemoteEvent") then
@@ -648,10 +941,7 @@ local function collectLoot(obj)
     end
 
     task.wait(0.15)
-    -- Если объект всё ещё существует — считаем, что не взялся
-    if obj and obj.Parent then
-        blacklist(obj)
-    end
+    if obj and obj.Parent then blacklist(obj) end
 end
 
 task.spawn(function()
@@ -747,7 +1037,6 @@ task.spawn(function()
     end
 end)
 
--- ESP: только ore / crystal, без rock/stone/dirt/block, бур исключён
 local highlights = {}
 task.spawn(function()
     while RUNNING and ScreenGui and ScreenGui.Parent do
@@ -770,7 +1059,6 @@ task.spawn(function()
                     end
                 end
             end
-            -- Чистим подсветку с объектов, которые больше не руда
             for obj, hl in pairs(highlights) do
                 if not obj.Parent then
                     if hl and hl.Parent then hl:Destroy() end
@@ -802,11 +1090,8 @@ task.spawn(function()
         local char = LocalPlayer.Character
         local hum = char and char:FindFirstChildOfClass("Humanoid")
         if hum then
-            if CONFIG.speedEnabled then
-                hum.WalkSpeed = CONFIG.speedValue
-            else
-                if hum.WalkSpeed ~= 16 then hum.WalkSpeed = 16 end
-            end
+            if CONFIG.speedEnabled then hum.WalkSpeed = CONFIG.speedValue
+            else if hum.WalkSpeed ~= 16 then hum.WalkSpeed = 16 end end
         end
         task.wait(0.2)
     end
@@ -864,4 +1149,4 @@ task.spawn(function()
     end
 end)
 
-print("[SWILL] v13 loaded. Neon UI, smart loot TP, clean ESP.")
+print("[SWILL] v14 loaded. Points:", #SAVED_POINTS)
